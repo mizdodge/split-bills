@@ -21,7 +21,7 @@ public sealed class MyBillsController(ApplicationDbContext db, UserManager<Appli
     {
         var userId = userManager.GetUserId(User)!;
         var participants = await db.TransactionParticipants.AsSplitQuery()
-            .Where(x => x.AccountLink != null && x.AccountLink.UserId == userId)
+            .Where(x => x.AccountLink != null && x.AccountLink.UserId == userId && x.Transaction!.Status != TransactionStatus.Draft)
             .Include(x => x.Transaction).ThenInclude(x => x!.Items)
             .Include(x => x.Transaction).ThenInclude(x => x!.Participants)
             .Include(x => x.Transaction).ThenInclude(x => x!.PickupAssignment).ThenInclude(x => x!.SelectedUser)
@@ -50,7 +50,7 @@ public sealed class MyBillsController(ApplicationDbContext db, UserManager<Appli
             .Include(x => x.ItemAllocations).ThenInclude(x => x.Item)
             .Include(x => x.PaymentApprovals)
             .SingleOrDefaultAsync(cancellationToken);
-        if (participant is null || participant.Transaction is null) return NotFound();
+        if (participant is null || participant.Transaction is null || participant.Transaction.Status == TransactionStatus.Draft) return NotFound();
         var breakdown = calculator.BuildParticipantBreakdowns(participant.Transaction)
             .SingleOrDefault(x => x.ParticipantId == participant.Id);
         if (breakdown is null) return NotFound();

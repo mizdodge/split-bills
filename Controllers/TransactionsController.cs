@@ -211,6 +211,10 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
             ModelState.AddModelError(string.Empty, Text("NegativeAmount", "Nominal tidak boleh negatif. Masukkan potongan harga di kolom Diskon."));
         if (model.Charges.Any(charge => !Enum.IsDefined(charge.Operation)))
             ModelState.AddModelError(nameof(model.Charges), Text("InvalidChargeOperation", "Pilih jenis penyesuaian yang valid."));
+        // Posted IDs are identity hints, never permission to edit another receipt's rows.
+        var itemIds = model.Items.Where(x => x.Id != 0).Select(x => x.Id).ToList();
+        if (itemIds.Distinct().Count() != itemIds.Count || itemIds.Any(id => !transaction.Items.Any(x => x.Id == id)))
+            ModelState.AddModelError(nameof(model.Items), Text("InvalidReceiptItems", "Data item struk tidak valid. Muat ulang halaman dan coba lagi."));
         if (ModelState.IsValid)
         {
             if (model.RecalculateGrandTotal) model.GrandTotal = null;
@@ -258,17 +262,24 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
         transaction.ExchangeRateSource = string.IsNullOrWhiteSpace(model.ExchangeRateSource) ? (transaction.ExchangeRateCaptureMode == ExchangeRateCaptureMode.Manual ? "Manual" : "Review") : model.ExchangeRateSource.Trim();
         transaction.ExchangeRateManualNote = model.ExchangeRateManualNote?.Trim();
         transaction.AiNeedsReview = false; transaction.UpdatedAt = DateTimeOffset.UtcNow;
-        await new FoodPickupPointsService(db).ReconcileAsync(transaction, null, userManager.GetUserId(User), removalKind: "Review", cancellationToken: HttpContext.RequestAborted);
-        db.TransactionParticipants.RemoveRange(transaction.Participants);
-        db.TransactionItems.RemoveRange(transaction.Items);
+        // Review is an intermediate draft, not a request to clear the saved split.
+        // Keep participant IDs/account links, allocation groups and the pickup winner
+        // (whose participant FK cascades on deletion). Step 3 reconciles on final save.
+        var retainedIds = model.Items.Where(x => x.Id > 0).Select(x => x.Id).ToHashSet();
+        db.TransactionItems.RemoveRange(transaction.Items.Where(x => !retainedIds.Contains(x.Id)).ToList());
         db.TransactionCharges.RemoveRange(transaction.Charges);
-        transaction.Participants = [];
-        transaction.AllocationPlanJson = null;
         transaction.Status = TransactionStatus.Draft;
-        transaction.Items = model.Items.Select((item, index) => new TransactionItem
+        var existingItems = transaction.Items.ToDictionary(x => x.Id);
+        transaction.Items = model.Items.Select((item, index) =>
         {
-            LineNumber = index + 1, Name = item.Name!, Quantity = Math.Max(1, item.Quantity!.Value),
-            UnitPrice = item.UnitPrice!.Value, TotalPrice = item.TotalPrice!.Value, Confidence = 1
+            var entity = item.Id > 0 ? existingItems[item.Id] : new TransactionItem();
+            entity.LineNumber = index + 1;
+            entity.Name = item.Name!;
+            entity.Quantity = Math.Max(1, item.Quantity!.Value);
+            entity.UnitPrice = item.UnitPrice!.Value;
+            entity.TotalPrice = item.TotalPrice!.Value;
+            entity.Confidence = 1;
+            return entity;
         }).ToList();
         transaction.Charges = model.Charges.Select((charge, index) => new TransactionCharge
         {
@@ -489,7 +500,6 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
     {
         model.MerchantName = transaction.MerchantName;
         model.GrandTotal = transaction.GrandTotal;
-        model.RequiresFoodPickup = transaction.RequiresFoodPickup;
         model.PickupRotationEnabled = await FoodPickupRotationEnabledAsync();
         model.Items = transaction.Items.OrderBy(x => x.LineNumber).ToList();
         model.AvailableUsers = await AvailableParticipantUsersAsync();
@@ -620,6 +630,8 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
                 var result = new Dictionary<string, object>();
                 foreach (var item in document.RootElement.EnumerateObject())
                 {
+                    // Deleted receipt lines must not survive in the editor payload.
+                    if (!long.TryParse(item.Name, out var itemId) || !transaction.Items.Any(x => x.Id == itemId)) continue;
                     var groups = item.Value.GetProperty("groups").EnumerateArray().Select(group => (object)new
                     {
                         quantity = group.GetProperty("quantity").GetInt32(),

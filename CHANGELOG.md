@@ -1,3 +1,9 @@
+## 1.3.2 — 2026-11-13
+
+- Fixed receipt editing clearing saved participants, split methods and shared-item allocation groups. Existing receipt line IDs survive edits/reordering; removed lines are omitted and new lines/changed quantities remain subject to full server-side split validation.
+- Preserved the pickup winner, draw time and effective Points contribution through Review; final Step 3 save reconciles once without double-counting. Explicitly turning pickup off still reverses its contribution.
+- Preserved the submitted pickup toggle after validation failures; rejected foreign/duplicate receipt item IDs. Intermediate edits remain Draft and cannot be paid or included as finalized member/report obligations until Step 3 is saved.
+- Added 15 isolated regression cases spanning all pickup strategies, both split methods, guests/shared bundles, ownership, payment locks and edit corrections.
 ## 1.3.1 — 2026-11-02
 
 - Added the signed-in user's own current penalty-points card to every dashboard perspective, including zero balances and retained balances while another pickup method is active. The ID/EN note clarifies that points apply only to Points System pickup mode and are not bill charges. Existing report/detail point displays remain.

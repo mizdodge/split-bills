@@ -69,7 +69,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const reindexItems = () => {
     editor?.querySelectorAll(".item-row").forEach((row, index) => {
       row.querySelector(".item-number").textContent = index + 1;
-      const fields = { ".item-name": "Name", 'input[name$=".Quantity"]': "Quantity", ".item-unit": "UnitPrice", ".item-total": "TotalPrice" };
+      const fields = { '[data-field="Id"]': "Id", ".item-name": "Name", 'input[name$=".Quantity"]': "Quantity", ".item-unit": "UnitPrice", ".item-total": "TotalPrice" };
       Object.entries(fields).forEach(([selector, field]) => {
         const input = row.querySelector(selector) || row.querySelector(`[data-field="${field}"]`);
         if (input) { input.name = `Items[${index}].${field}`; input.id = `Items_${index}__${field}`; }

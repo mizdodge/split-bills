@@ -19,7 +19,7 @@
             <div class="item-editor" id="item-editor">
                 @for (var i = 0; i < Model.Items.Count; i++)
                 {
-                    <div class="item-row"><span class="item-number">@(i + 1)</span><div><label>@L["ItemName"]</label><input asp-for="Items[i].Name" class="form-control item-name" /></div><div><label>@L["Qty"]</label><input asp-for="Items[i].Quantity" class="form-control" type="number" min="1" step="1" /></div><div><label>@L["UnitPrice"]</label><input asp-for="Items[i].UnitPrice" class="form-control item-unit" type="number" step="0.01" /></div><div><label>@L["Total"]</label><input asp-for="Items[i].TotalPrice" class="form-control item-total" type="number" step="0.01" /></div><button type="button" class="remove-item" title='@L["DeleteDraft"]'>×</button></div>
+                    <div class="item-row"><input asp-for="Items[i].Id" type="hidden" data-field="Id" /><span class="item-number">@(i + 1)</span><div><label>@L["ItemName"]</label><input asp-for="Items[i].Name" class="form-control item-name" /></div><div><label>@L["Qty"]</label><input asp-for="Items[i].Quantity" class="form-control" type="number" min="1" step="1" /></div><div><label>@L["UnitPrice"]</label><input asp-for="Items[i].UnitPrice" class="form-control item-unit" type="number" step="0.01" /></div><div><label>@L["Total"]</label><input asp-for="Items[i].TotalPrice" class="form-control item-total" type="number" step="0.01" /></div><button type="button" class="remove-item" title='@L["DeleteDraft"]'>×</button></div>
                 }
             </div>
             <div class="totals-editor"><label>@L["Subtotal"] <input asp-for="Subtotal" type="number" step="0.01" /></label></div>

@@ -131,6 +131,7 @@ public sealed class ReportQueryService(ApplicationDbContext db, UserManager<Appl
     private static ReportTransactionProjection ToProjection(BillTransaction tx, IReadOnlyDictionary<string, ApplicationUser> users)
     {
         var participants = tx.Participants
+            .Where(_ => tx.Status != TransactionStatus.Draft)
             .OrderBy(x => x.Name)
             .Select(x => ToParticipantProjection(tx, x, users))
             .ToList();

@@ -2366,4 +2366,6 @@ Your priority points reset to 0. Open the details to see point changes.</value><
   <data name="AccountBrowserOptedOut" xml:space="preserve"><value>Browser notifications are turned off in your account preferences. Enable them in Account settings before registering a device.</value></data>
   <data name="DashboardMyPenaltyPoints" xml:space="preserve"><value>My penalty points</value></data>
   <data name="DashboardMyPenaltyPointsHint" xml:space="preserve"><value>Applies when pickup uses Points System mode. These points determine pickup turns, not bill charges.</value></data>
+  <data name="InvalidReceiptItems" xml:space="preserve"><value>Invalid receipt item data. Reload the page and try again.</value></data>
+  <data name="SplitPendingReview" xml:space="preserve"><value>The split is being edited. Previous amounts are not final; wait until the split is saved again.</value></data>
 </root>

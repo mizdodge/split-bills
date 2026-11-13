@@ -33,6 +33,8 @@ public sealed class PaymentWorkflowService(
         var participant = await LoadParticipantAsync(participantId, cancellationToken);
         if (participant is null || participant.AccountLink?.UserId != currentUserId)
             return Failure("Tagihan tidak ditemukan.", "BillNotFound");
+        if (participant.Transaction?.Status == TransactionStatus.Draft)
+            return Failure("Pembagian sedang diedit. Tunggu sampai pembagian disimpan kembali.", "SplitPendingReview");
         if (participant.PaymentStatus != ParticipantPaymentStatus.Unpaid)
             return Failure("Tagihan ini tidak sedang menunggu pembayaran.", "PaymentNotWaiting");
         if (requireProof && proof is null)
@@ -78,6 +80,8 @@ public sealed class PaymentWorkflowService(
         await using var scope = await db.Database.BeginTransactionAsync(cancellationToken);
         var participant = await LoadParticipantAsync(participantId, cancellationToken);
         if (!CanManage(participant, currentUserId, isAdmin)) return Failure("Tagihan tidak ditemukan.", "BillNotFound");
+        if (participant!.Transaction!.Status == TransactionStatus.Draft)
+            return Failure("Pembagian sedang diedit. Tunggu sampai pembagian disimpan kembali.", "SplitPendingReview");
         if (participant!.PaymentStatus == ParticipantPaymentStatus.Paid) return Success("Pembayaran sudah ditandai Paid.", participant.TransactionId, "PaymentAlreadyPaid");
         if (participant.PaymentStatus == ParticipantPaymentStatus.AwaitingConfirmation)
             return await ResolveClaimCoreAsync(participant, currentUserId, approve: true, note: null, scope, cancellationToken);

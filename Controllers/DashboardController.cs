@@ -115,7 +115,7 @@ public sealed class DashboardController(ApplicationDbContext db, UserManager<App
             UnpaidTransactions = transactions.Count(x => x.Status == TransactionStatus.Unpaid),
             PartialTransactions = transactions.Count(x => x.Status == TransactionStatus.Partial),
             PaidTransactions = transactions.Count(x => x.Status == TransactionStatus.Paid),
-            OutstandingAmount = transactions.SelectMany(x => x.Participants).Where(x => x.PaymentStatus != ParticipantPaymentStatus.Paid).Sum(x => x.Amount),
+            OutstandingAmount = transactions.Where(x => x.Status != TransactionStatus.Draft).SelectMany(x => x.Participants).Where(x => x.PaymentStatus != ParticipantPaymentStatus.Paid).Sum(x => x.Amount),
             RecentTransactions = transactions.Take(6).ToList(),
             TopOutstandingPeople = insight.TopOutstandingPeople.ToList(),
             OldestOutstanding = insight.OldestOutstanding,

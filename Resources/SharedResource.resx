@@ -2366,4 +2366,6 @@ Poin prioritas kamu direset ke 0. Buka rincian untuk melihat perubahan poin.</va
   <data name="AccountBrowserOptedOut" xml:space="preserve"><value>Notifikasi browser dimatikan di preferensi akun. Aktifkan kembali di Pengaturan akun sebelum mendaftarkan perangkat.</value></data>
   <data name="DashboardMyPenaltyPoints" xml:space="preserve"><value>Poin penalti saya</value></data>
   <data name="DashboardMyPenaltyPointsHint" xml:space="preserve"><value>Berlaku saat pengambilan menggunakan mode Sistem Poin. Ini poin giliran mengambil, bukan biaya tagihan.</value></data>
+  <data name="InvalidReceiptItems" xml:space="preserve"><value>Data item struk tidak valid. Muat ulang halaman dan coba lagi.</value></data>
+  <data name="SplitPendingReview" xml:space="preserve"><value>Pembagian sedang diedit. Nominal sebelumnya belum final; tunggu sampai pembagian disimpan kembali.</value></data>
 </root>
