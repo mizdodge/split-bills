@@ -37,3 +37,4 @@ Internal implementation plans stay outside release packages.
 ## Account settings
 
 [Personal account settings](guides/ACCOUNT_SETTINGS.md) covers profile, per-account language and outbound notification preferences, session revocation, passwordless Microsoft verification, recovery and additive deployment behavior.
+- [`FOOD_PICKUP_POINTS.md`](guides/FOOD_PICKUP_POINTS.md) — Points selection, Admin-only audited score corrections, stale-form protection, replay and reporting behavior

@@ -79,6 +79,16 @@
 
 @if (Model.Strategy == FoodPickupSelectionStrategy.Points)
 {
+    <section class="content-card mt-4" id="point-corrections">
+        <div class="section-head"><div><h2>@L["PointsCorrectionTitle"]</h2><p>@L["PointsCorrectionHint"]</p></div></div>
+        <div class="table-responsive"><table class="app-table"><thead><tr><th>@L["Participant"]</th><th>@L["PointsCorrectionCurrentBalance"]</th><th></th></tr></thead><tbody>
+        @foreach (var person in Model.PointUsers)
+        {
+            <tr><td><strong>@person.DisplayName</strong><small>@@@person.Username</small></td><td>@person.PriorityPoints @L["PointsUnit"]</td><td><a class="btn btn-light" asp-action="AdjustPoints" asp-route-userId="@person.Id" aria-label='@L["PointsCorrectionFor", person.DisplayName]'>@L["Edit"]</a></td></tr>
+        }
+        </tbody></table></div>
+        @if(ViewData["Pagination:pointUsersPage"] is PaginationViewModel correctionPager){<partial name="_Pagination" model="correctionPager" />}
+    </section>
     <section class="content-card mt-4 point-history-card"><div class="section-head"><div><h2>@L["PointsHistory"]</h2><p>@L["PointsHistoryHint"]</p></div></div>
         <partial name="_PickupPointHistory" model="Model.PointHistory" />
         @if(ViewData["Pagination:pointHistoryPage"] is PaginationViewModel pointPager){<partial name="_Pagination" model="pointPager" />}

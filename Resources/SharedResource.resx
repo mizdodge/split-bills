@@ -2368,4 +2368,25 @@ Poin prioritas kamu direset ke 0. Buka rincian untuk melihat perubahan poin.</va
   <data name="DashboardMyPenaltyPointsHint" xml:space="preserve"><value>Berlaku saat pengambilan menggunakan mode Sistem Poin. Ini poin giliran mengambil, bukan biaya tagihan.</value></data>
   <data name="InvalidReceiptItems" xml:space="preserve"><value>Data item struk tidak valid. Muat ulang halaman dan coba lagi.</value></data>
   <data name="SplitPendingReview" xml:space="preserve"><value>Pembagian sedang diedit. Nominal sebelumnya belum final; tunggu sampai pembagian disimpan kembali.</value></data>
+  <data name="PointsCorrectionTitle" xml:space="preserve"><value>Koreksi poin</value></data>
+  <data name="PointsCorrectionHint" xml:space="preserve"><value>Khusus Admin. Koreksi saldo poin per orang dengan alasan yang tercatat; jumlah pickup dan tagihan tidak berubah.</value></data>
+  <data name="PointsCorrectionCurrentBalance" xml:space="preserve"><value>Poin saat ini</value></data>
+  <data name="PointsCorrectionNewBalance" xml:space="preserve"><value>Skor baru</value></data>
+  <data name="PointsCorrectionBalanceHint" xml:space="preserve"><value>Masukkan bilangan bulat 0–1.000.000, bukan jumlah penambahan atau pengurangan.</value></data>
+  <data name="PointsCorrectionBalanceInvalid" xml:space="preserve"><value>Skor baru harus bilangan bulat 0–1.000.000.</value></data>
+  <data name="PointsCorrectionReason" xml:space="preserve"><value>Alasan koreksi</value></data>
+  <data name="PointsCorrectionReasonRequired" xml:space="preserve"><value>Isi alasan koreksi, maksimal 500 karakter.</value></data>
+  <data name="PointsCorrectionCheckpointHint" xml:space="preserve"><value>Skor baru berlaku mulai koreksi ini disimpan. Transaksi berikutnya tetap menambah poin atau mereset pengambil seperti biasa. Koreksi tidak memilih ulang pengambil yang sudah tersimpan.</value></data>
+  <data name="PointsCorrectionSave" xml:space="preserve"><value>Simpan koreksi</value></data>
+  <data name="PointsCorrectionReload" xml:space="preserve"><value>Muat ulang skor</value></data>
+  <data name="PointsCorrectionFor" xml:space="preserve"><value>Koreksi poin {0}</value></data>
+  <data name="PointsCorrectionDenied" xml:space="preserve"><value>Hanya Admin aktif yang dapat mengoreksi poin.</value></data>
+  <data name="PointsCorrectionInvalid" xml:space="preserve"><value>Skor atau alasan koreksi tidak valid.</value></data>
+  <data name="PointsCorrectionUserMissing" xml:space="preserve"><value>Akun untuk koreksi tidak ditemukan.</value></data>
+  <data name="PointsCorrectionStale" xml:space="preserve"><value>Skor sudah berubah sejak halaman dibuka. Klik Muat ulang skor, periksa skor terbaru, lalu simpan lagi.</value></data>
+  <data name="PointsCorrectionNoChange" xml:space="preserve"><value>Skor tidak berubah; tidak ada koreksi baru yang dicatat.</value></data>
+  <data name="PointsCorrectionSaved" xml:space="preserve"><value>Koreksi poin berhasil disimpan dan tercatat di riwayat.</value></data>
+  <data name="PointsEventManualAdjustment" xml:space="preserve"><value>Koreksi manual Admin</value></data>
+  <data name="PointsChangedBy" xml:space="preserve"><value>Diubah oleh: {0}</value></data>
+  <data name="PointsCorrectionOthersUnchanged" xml:space="preserve"><value>Hanya skor akun ini yang dikoreksi; akun lain tidak berubah.</value></data>
 </root>

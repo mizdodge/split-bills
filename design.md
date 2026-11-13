@@ -511,7 +511,7 @@ Pickup settings show counts and audit history for the saved strategy, with the s
 The report pickup card repeats the method selector as a segmented Round Robin / Weighted Random GET switch, preserving payment filters and resetting pickup pagination only. Small mobile headers use an icon-only logout button with its localized accessible label, hide the version label, and retain language, notifications and account controls without horizontal overflow.
 
 ### Points rotation surfaces (v1.2.0)
-- AdminFoodPickup uses three method cards. Selecting Points reveals a lime rules panel; saved Points settings show current-score pills in the existing member cards. No manual reset/edit or reminder controls.
+- AdminFoodPickup uses three method cards. Selecting Points reveals a lime rules panel; saved Points settings show current-score pills in the existing member cards. From v1.4.0 the saved Points view adds a separate, paginated Admin correction table and focused score/reason form; no reminder controls.
 - A shared `_PickupPointHistory` section shows expandable event cards with before/after scores, winner/reset highlight, highest-priority/tie explanation, reason and date. It uses the existing responsive, independently paginated card footer and localized ID/EN resources.
 - Transaction and member pickup cards show the Points method instead of a probability. Point audit sections are distinct from receipt/payment amounts. Reports keep pickup summaries/history at the bottom, with all-history current-score labels and scoped audit entries.
 
@@ -520,3 +520,6 @@ Profile and preferences occupy the first row of the existing responsive two-colu
 
 ### Dashboard own-points card (v1.3.1)
 Place the read-only personal pickup-points card directly after the dashboard heading and before financial stats in both perspectives. Use shared _MyPickupPoints, a Lime-soft SVG accent, clear owner wording, a prominent integer plus localized point unit, and a Points-mode applicability note. At narrow widths hide the decorative icon and retain copy/value columns; zero displays explicitly. The card is personal even in the operational dashboard.
+
+### Admin score correction (v1.4.0)
+Use a separate Correct points section below pickup history and above point audit, with account name/username, current score and a 44px Edit link. Paginate independently; do not nest mutation forms in eligibility labels. The edit screen reuses the Emerald/Lime content card (max 760px), identifies the target and current score, and asks for an integer new total plus required reason. Provide Back/Cancel, Reload score and Save correction with wrapping mobile actions. Show a focusable alert summary and inline field errors; stale forms require explicit reload. The existing shared point-audit card labels manual corrections and shows actor, reason, time and before/after values; long reasons wrap. No probability/financial imagery in score controls.

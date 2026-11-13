@@ -1,0 +1,15 @@
+@model FoodPickupPointCorrectionViewModel
+@{ ViewData["Title"] = L["PointsCorrectionTitle"]; }
+<div class="page-heading compact"><div><a class="back-link" asp-action="Index">← @L["FoodPickupRotation"]</a><h1>@L["PointsCorrectionTitle"]</h1><p>@L["PointsCorrectionHint"]</p></div></div>
+<section class="content-card point-correction-card">
+    <div class="section-head"><div><h2>@Model.DisplayName</h2><p>@@@Model.Username</p></div><span class="point-balance">@L["PointsBalance", Model.CurrentBalance]</span></div>
+    <form method="post" asp-action="AdjustPoints" id="point-correction-form">
+        @Html.AntiForgeryToken()
+        <input asp-for="UserId" type="hidden" /><input asp-for="ExpectedBalance" type="hidden" />
+        <div asp-validation-summary="All" class="validation-summary" role="alert" tabindex="-1" autofocus="@(!ViewData.ModelState.IsValid ? "autofocus" : null)"></div>
+        <div class="form-group"><label asp-for="NewBalance">@L["PointsCorrectionNewBalance"]</label><input asp-for="NewBalance" class="form-control" type="number" min="0" max="@FoodPickupPointsService.MaximumManualBalance" step="1" required aria-describedby="point-balance-hint point-balance-error" /><small id="point-balance-hint">@L["PointsCorrectionBalanceHint"]</small><span asp-validation-for="NewBalance" id="point-balance-error" class="text-danger"></span></div>
+        <div class="form-group"><label asp-for="Reason">@L["PointsCorrectionReason"]</label><textarea asp-for="Reason" class="form-control" maxlength="500" rows="3" required aria-describedby="point-reason-error"></textarea><span asp-validation-for="Reason" id="point-reason-error" class="text-danger"></span></div>
+        <p class="text-muted">@L["PointsCorrectionCheckpointHint"]</p>
+        <div class="form-actions"><a class="btn btn-light" asp-action="Index">@L["Cancel"]</a><a class="btn btn-light" asp-action="AdjustPoints" asp-route-userId="@Model.UserId">@L["PointsCorrectionReload"]</a><button class="btn btn-primary" type="submit">@L["PointsCorrectionSave"]</button></div>
+    </form>
+</section>

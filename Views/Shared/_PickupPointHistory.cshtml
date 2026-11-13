@@ -7,12 +7,13 @@
 {
     var entry = Model[index];
     <details class="point-audit" open="@(index == 0)">
-        <summary><span><strong>@entry.MerchantName</strong><small>@entry.TransactionNumber · @L[$"PointsEvent{entry.Kind}"]</small></span><time>@entry.CreatedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</time></summary>
+        <summary><span><strong>@(entry.Kind == FoodPickupPointsService.ManualAdjustmentKind ? L["PointsCorrectionTitle"].Value : entry.MerchantName)</strong><small>@if (!string.IsNullOrWhiteSpace(entry.TransactionNumber)) { <text>@entry.TransactionNumber · </text> }@L[$"PointsEvent{entry.Kind}"]</small></span><time>@entry.CreatedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</time></summary>
         @if (entry.Snapshot.SelectedUserId is not null && entry.Kind != "ParticipantsChanged")
         {
             <p class="point-selection-reason">@L["PointsSelectionReason", entry.Snapshot.HighestPoints, entry.Snapshot.TiedCandidates]</p>
         }
-        else { <p class="point-selection-reason">@L["PointsReconciledHint"]</p> }
+        else { <p class="point-selection-reason">@L[entry.Kind == FoodPickupPointsService.ManualAdjustmentKind ? "PointsCorrectionCheckpointHint" : "PointsReconciledHint"]</p> }
+        @if (!string.IsNullOrWhiteSpace(entry.ActorName)) { <small class="text-muted">@L["PointsChangedBy", entry.ActorName]</small> }
         @if (!string.IsNullOrWhiteSpace(entry.Reason)) { <p>@entry.Reason</p> }
         <div class="point-change-list">
             @foreach (var change in entry.Snapshot.Changes)
@@ -24,6 +25,6 @@
                 </div>
             }
         </div>
-        <small class="text-muted">@L["PointsAbsentUnchanged"]</small>
+        <small class="text-muted">@L[entry.Kind == FoodPickupPointsService.ManualAdjustmentKind ? "PointsCorrectionOthersUnchanged" : "PointsAbsentUnchanged"]</small>
     </details>
 }

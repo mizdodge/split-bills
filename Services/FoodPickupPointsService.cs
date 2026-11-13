@@ -10,7 +10,8 @@ public sealed record PickupPointChange(string UserId, string Name, int Before, i
 public sealed record PickupPointSnapshot(string? SelectedUserId, int HighestPoints, int TiedCandidates,
     IReadOnlyList<PickupPointChange> Changes);
 public sealed record PickupPointHistory(long Id, long? TransactionId, string TransactionNumber, string MerchantName,
-    string Kind, string? Reason, DateTimeOffset CreatedAt, PickupPointSnapshot Snapshot);
+    string Kind, string? Reason, DateTimeOffset CreatedAt, PickupPointSnapshot Snapshot, string? ActorName = null);
+public sealed record PickupPointCorrectionResult(bool Succeeded, string MessageKey, int? CurrentBalance = null);
 
 public interface IFoodPickupPointsService
 {
@@ -18,11 +19,15 @@ public interface IFoodPickupPointsService
     Task ReconcileAsync(BillTransaction transaction, FoodPickupAssignment? assignment, string? actorUserId,
         FoodPickupDrawHistory? draw = null, string? removalKind = null, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PickupPointHistory>> HistoryAsync(IReadOnlyCollection<long>? transactionIds = null, CancellationToken cancellationToken = default);
+    Task<PickupPointCorrectionResult> SetBalanceAsync(string userId, int expectedBalance, int newBalance,
+        string? reason, string actorUserId, CancellationToken cancellationToken = default);
 }
 
 public sealed class FoodPickupPointsService(ApplicationDbContext db) : IFoodPickupPointsService
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    public const int MaximumManualBalance = 1_000_000;
+    public const string ManualAdjustmentKind = "ManualAdjustment";
 
     public async Task<Dictionary<string, int>> GetBalancesAsync(long? excludingTransactionId = null, CancellationToken cancellationToken = default)
     {
@@ -32,12 +37,53 @@ public sealed class FoodPickupPointsService(ApplicationDbContext db) : IFoodPick
         foreach (var entry in db.ChangeTracker.Entries<FoodPickupPointRound>().ToList())
             if (entry.State == EntityState.Deleted) rounds.Remove(entry.Entity.TransactionId);
             else if (entry.State is EntityState.Added or EntityState.Modified) rounds[entry.Entity.TransactionId] = entry.Entity;
+        // Manual corrections are immutable absolute checkpoints in the existing audit
+        // ledger, not an offset repeatedly added after a winner reset. Transaction
+        // exclusion/reconciliation never excludes these independent Admin corrections.
+        var corrections = await db.FoodPickupPointAudits.AsNoTracking()
+            .Where(x => x.Kind == ManualAdjustmentKind).ToListAsync(cancellationToken);
+        corrections.AddRange(db.ChangeTracker.Entries<FoodPickupPointAudit>()
+            .Where(x => x.State == EntityState.Added && x.Entity.Kind == ManualAdjustmentKind).Select(x => x.Entity));
+        var events = rounds.Values.Where(x => x.TransactionId != excludingTransactionId)
+            .Select(x => (At: x.EffectiveAt, Kind: 0, Id: x.Id, Round: (FoodPickupPointRound?)x, Correction: (FoodPickupPointAudit?)null))
+            .Concat(corrections.Select(x => (At: x.CreatedAt, Kind: 1, Id: x.Id, Round: (FoodPickupPointRound?)null, Correction: (FoodPickupPointAudit?)x)));
         var balances = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var round in rounds.Values.Where(x => x.TransactionId != excludingTransactionId)
-                     .OrderBy(x => x.EffectiveAt).ThenBy(x => x.Id).ThenBy(x => x.TransactionId))
-            foreach (var member in ReadMembers(round.MembersJson))
-                balances[member.UserId] = member.UserId == round.SelectedUserId ? 0 : checked(balances.GetValueOrDefault(member.UserId) + 1);
+        foreach (var entry in events.OrderBy(x => x.At).ThenBy(x => x.Kind).ThenBy(x => x.Id))
+            if (entry.Round is { } round)
+                foreach (var member in ReadMembers(round.MembersJson))
+                    balances[member.UserId] = member.UserId == round.SelectedUserId ? 0 : checked(balances.GetValueOrDefault(member.UserId) + 1);
+            else if (entry.Correction is { } correction)
+                foreach (var change in JsonSerializer.Deserialize<PickupPointSnapshot>(correction.SnapshotJson, Json)!.Changes)
+                    balances[change.UserId] = change.After;
         return balances;
+    }
+
+    public async Task<PickupPointCorrectionResult> SetBalanceAsync(string userId, int expectedBalance, int newBalance,
+        string? reason, string actorUserId, CancellationToken cancellationToken = default)
+    {
+        await using var scope = await db.Database.BeginTransactionAsync(cancellationToken);
+        var actor = await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == actorUserId, cancellationToken);
+        var isAdmin = await db.UserRoles.AnyAsync(x => x.UserId == actorUserId &&
+            db.Roles.Any(role => role.Id == x.RoleId && role.NormalizedName == DatabaseSeeder.AdminRole.ToUpperInvariant()), cancellationToken);
+        if (actor is null || !isAdmin || actor.LockoutEnd > DateTimeOffset.UtcNow)
+            return new(false, "PointsCorrectionDenied");
+        if (expectedBalance < 0 || newBalance is < 0 or > MaximumManualBalance ||
+            string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 500)
+            return new(false, "PointsCorrectionInvalid");
+        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == userId, cancellationToken);
+        if (user is null) return new(false, "PointsCorrectionUserMissing");
+        var before = (await GetBalancesAsync(cancellationToken: cancellationToken)).GetValueOrDefault(userId);
+        if (before != expectedBalance) return new(false, "PointsCorrectionStale", before);
+        if (before == newBalance) return new(true, "PointsCorrectionNoChange", before);
+        db.FoodPickupPointAudits.Add(new FoodPickupPointAudit
+        {
+            Kind = ManualAdjustmentKind, ActorUserId = actorUserId, Reason = reason.Trim(), CreatedAt = DateTimeOffset.UtcNow,
+            SnapshotJson = JsonSerializer.Serialize(new PickupPointSnapshot(null, 0, 0,
+                [new PickupPointChange(user.Id, user.DisplayName, before, newBalance, false)]), Json)
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return new(true, "PointsCorrectionSaved", newBalance);
     }
 
     public async Task ReconcileAsync(BillTransaction transaction, FoodPickupAssignment? assignment, string? actorUserId,
@@ -87,9 +133,13 @@ public sealed class FoodPickupPointsService(ApplicationDbContext db) : IFoodPick
     {
         var query = db.FoodPickupPointAudits.AsNoTracking().AsQueryable();
         if (transactionIds is not null) query = query.Where(x => x.TransactionId != null && transactionIds.Contains(x.TransactionId.Value));
-        return (await query.ToListAsync(cancellationToken)).OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+        var records = await query.ToListAsync(cancellationToken);
+        var actorIds = records.Select(x => x.ActorUserId).Where(x => x != null).Distinct().ToList();
+        var actors = await db.Users.AsNoTracking().Where(x => actorIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.DisplayName, cancellationToken);
+        return records.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
             .Select(x => new PickupPointHistory(x.Id, x.TransactionId, x.TransactionNumber, x.MerchantName, x.Kind, x.Reason, x.CreatedAt,
-                JsonSerializer.Deserialize<PickupPointSnapshot>(x.SnapshotJson, Json) ?? new(null, 0, 0, []))).ToList();
+                JsonSerializer.Deserialize<PickupPointSnapshot>(x.SnapshotJson, Json) ?? new(null, 0, 0, []),
+                x.ActorUserId is { } actorId ? actors.GetValueOrDefault(actorId, actorId) : null)).ToList();
     }
 
     private void AddAudit(BillTransaction transaction, string kind, string? actorUserId, string? reason, PickupPointSnapshot snapshot)

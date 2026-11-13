@@ -187,6 +187,7 @@
 }
 .point-history-card { grid-column:1/-1; min-width:0; }
 .point-audit { border:1px solid var(--line); border-radius:13px; margin:12px 0; padding:14px; }
+.point-audit p { overflow-wrap:anywhere; }
 .point-audit summary { display:flex; justify-content:space-between; gap:12px; cursor:pointer; min-height:44px; align-items:center; }
 .point-audit summary span { min-width:0; overflow-wrap:anywhere; }
 .point-audit summary small { display:block; color:var(--muted); font-size:.78rem; margin-top:3px; }
@@ -198,6 +199,11 @@
 .point-change-row small { display:block; color:var(--muted); font-size:.75rem; }
 .point-change-values { white-space:nowrap; font-size:.85rem; }
 .point-change-tag { background:var(--primary); color:var(--emerald); font-weight:800; border-radius:7px; padding:4px 7px; font-size:.75rem; }
+.point-correction-card { max-width:760px; }
+.point-correction-card .section-head { flex-wrap:wrap; gap:16px; }
+.point-correction-card .form-group { margin-bottom:20px; }
+.point-correction-card .form-group small { display:block; margin-top:6px; color:var(--muted); }
+.point-correction-card .form-actions { flex-wrap:wrap; gap:10px; }
 @media(max-width:760px) { .food-pickup-strategy { grid-template-columns:1fr; } .point-audit summary { flex-wrap:wrap; } .points-rule-grid { grid-template-columns:1fr; } }
 @media(max-width:420px) { .point-change-row { grid-template-columns:minmax(0,1fr) auto; gap:7px; padding:10px; } .point-change-tag { grid-column:2; justify-self:end; } .point-audit { padding:10px; } }
 

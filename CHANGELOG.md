@@ -1,3 +1,8 @@
+## 1.4.0 — 2026-11-13
+
+- Added Admin-only point-score corrections with a required reason and immutable before/after/actor/time history. A paginated account list and focused ID/EN form keep corrections separate from pickup settings.
+- Replay now includes absolute manual checkpoints: corrected scores affect future Points priority, survive older-round removal and still reset normally when selected. Existing pickup counts, collectors and bill amounts remain unchanged.
+- Added persisted-role checks, antiforgery, integer bounds, stale-form protection, unchanged-score no-ops and 19 isolated regression cases. No schema/config changes required.
 ## 1.3.2 — 2026-11-13
 
 - Fixed receipt editing clearing saved participants, split methods and shared-item allocation groups. Existing receipt line IDs survive edits/reordering; removed lines are omitted and new lines/changed quantities remain subject to full server-side split validation.

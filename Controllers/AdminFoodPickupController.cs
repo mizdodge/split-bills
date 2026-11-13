@@ -17,8 +17,52 @@ public sealed class AdminFoodPickupController(
     UserManager<ApplicationUser> userManager,
     IAdminUserService adminUserService,
     IFoodPickupRotationService rotationService,
-    IStringLocalizer<SharedResource> localizer) : Controller
+    IStringLocalizer<SharedResource> localizer,
+    IFoodPickupPointsService? pointsService = null) : Controller
 {
+    private IFoodPickupPointsService Points => pointsService ?? new FoodPickupPointsService(db);
+
+    [HttpGet]
+    public async Task<IActionResult> AdjustPoints(string userId, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(userId)) return NotFound();
+        var user = await userManager.FindByIdAsync(userId);
+        if (user is null) return NotFound();
+        var balance = (await Points.GetBalancesAsync(cancellationToken: cancellationToken)).GetValueOrDefault(user.Id);
+        return View(new FoodPickupPointCorrectionViewModel { UserId = user.Id, DisplayName = user.DisplayName,
+            Username = user.UserName ?? string.Empty, CurrentBalance = balance, ExpectedBalance = balance, NewBalance = balance });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> AdjustPoints(FoodPickupPointCorrectionViewModel input, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(input.UserId)) return NotFound();
+        var user = await userManager.FindByIdAsync(input.UserId);
+        if (user is null) return NotFound();
+        input.DisplayName = user.DisplayName;
+        input.Username = user.UserName ?? string.Empty;
+        input.CurrentBalance = (await Points.GetBalancesAsync(cancellationToken: cancellationToken)).GetValueOrDefault(user.Id);
+        if (input.NewBalance is null or < 0 or > FoodPickupPointsService.MaximumManualBalance)
+            ModelState.AddModelError(nameof(input.NewBalance), localizer["PointsCorrectionBalanceInvalid"]);
+        if (input.ExpectedBalance is null or < 0)
+            ModelState.AddModelError(nameof(input.ExpectedBalance), localizer["PointsCorrectionStale"]);
+        if (string.IsNullOrWhiteSpace(input.Reason) || input.Reason.Trim().Length > 500)
+            ModelState.AddModelError(nameof(input.Reason), localizer["PointsCorrectionReasonRequired"]);
+        if (!ModelState.IsValid) return View(input);
+        var result = await Points.SetBalanceAsync(user.Id, input.ExpectedBalance!.Value, input.NewBalance!.Value,
+            input.Reason, CurrentUserId(), cancellationToken);
+        if (result.MessageKey == "PointsCorrectionDenied") return Forbid();
+        if (!result.Succeeded)
+        {
+            ModelState.AddModelError(string.Empty, localizer[result.MessageKey]);
+            // Keep the original expected balance so a stale submission cannot be
+            // silently overwritten by pressing Save again. Reload to confirm it.
+            input.CurrentBalance = result.CurrentBalance ?? input.CurrentBalance;
+            return View(input);
+        }
+        TempData["Success"] = localizer[result.MessageKey].Value;
+        return RedirectToAction(nameof(Index));
+    }
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
@@ -83,19 +127,19 @@ public sealed class AdminFoodPickupController(
         var statistics = await rotationService.GetStatisticsAsync(cancellationToken, strategy);
         var statById = statistics.Users.ToDictionary(x => x.UserId, StringComparer.Ordinal);
         var displayById = users.ToDictionary(x => x.Id, x => x.DisplayName, StringComparer.Ordinal);
+        var rows = users.Select(user =>
+        {
+            var stat = statById.GetValueOrDefault(user.Id);
+            return new FoodPickupUserRowViewModel(user.Id, user.Username, user.DisplayName, user.Role,
+                stat?.IsEligible ?? false, user.IsDisabled, stat?.ParticipationCount ?? 0, stat?.PickupCount ?? 0,
+                stat?.PickupRatio ?? 0m, stat?.LastPickupAt, stat?.LastPickupMerchant, stat?.PriorityPoints ?? 0);
+        }).ToArray();
         return new FoodPickupSettingsViewModel
         {
             Enabled = enabled,
             Strategy = strategy,
-            Users = users.Select(user =>
-            {
-                var stat = statById.GetValueOrDefault(user.Id);
-                return new FoodPickupUserRowViewModel(
-                    user.Id, user.Username, user.DisplayName, user.Role,
-                    stat?.IsEligible ?? false, user.IsDisabled,
-                    stat?.ParticipationCount ?? 0, stat?.PickupCount ?? 0,
-                    stat?.PickupRatio ?? 0m, stat?.LastPickupAt, stat?.LastPickupMerchant, stat?.PriorityPoints ?? 0);
-            }).ToArray(),
+            Users = rows,
+            PointUsers = strategy == FoodPickupSelectionStrategy.Points ? this.Paginate(rows, "pointUsersPage") : [],
             PointHistory = strategy == FoodPickupSelectionStrategy.Points
                 ? this.Paginate(await new FoodPickupPointsService(db).HistoryAsync(cancellationToken: cancellationToken), "pointHistoryPage") : [],
             History = this.Paginate(statistics.History.Select(row => new FoodPickupHistoryRowViewModel(

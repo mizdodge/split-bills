@@ -261,6 +261,7 @@ public sealed class ExcelReportService : IExcelReportService
         "Initial" => english ? "Initial selection" : "Pemilihan awal",
         "AutomaticRedraw" => english ? "Participant redraw" : "Pemilihan ulang peserta",
         "AdminReroll" => english ? "Admin reroll" : "Reroll Admin",
+        "ManualAdjustment" => english ? "Manual Admin correction" : "Koreksi manual Admin",
         "ParticipantsChanged" => english ? "Participant reconciliation" : "Rekonsiliasi peserta",
         "TransactionDeleted" => english ? "Transaction deleted" : "Transaksi dihapus",
         "Review" => english ? "Returned to review" : "Kembali ke review",

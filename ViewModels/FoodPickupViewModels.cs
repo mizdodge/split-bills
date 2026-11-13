@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 using Splitbill.Models;
 
 namespace Splitbill.ViewModels;
@@ -9,7 +11,19 @@ public sealed class FoodPickupSettingsViewModel
     public bool Enabled { get; set; }
     public FoodPickupSelectionStrategy Strategy { get; set; }
     public IReadOnlyList<FoodPickupUserRowViewModel> Users { get; set; } = [];
+    public IReadOnlyList<FoodPickupUserRowViewModel> PointUsers { get; set; } = [];
     public IReadOnlyList<FoodPickupHistoryRowViewModel> History { get; set; } = [];
+}
+
+public sealed class FoodPickupPointCorrectionViewModel
+{
+    public string UserId { get; set; } = string.Empty;
+    public int? ExpectedBalance { get; set; }
+    public int? NewBalance { get; set; }
+    public string? Reason { get; set; }
+    [BindNever, ValidateNever] public string DisplayName { get; set; } = string.Empty;
+    [BindNever, ValidateNever] public string Username { get; set; } = string.Empty;
+    [BindNever, ValidateNever] public int CurrentBalance { get; set; }
 }
 
 public sealed class FoodPickupSettingsPostViewModel
