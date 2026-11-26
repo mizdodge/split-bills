@@ -32,7 +32,7 @@
             </div>
             <span class="status unpaid">@L["BillCount", Model.ActiveOutstandingCount]</span>
         </div>
-        <form asp-action="SubmitConsolidatedPayment" method="post" enctype="multipart/form-data" class="consolidated-upload-form" data-consolidated-upload-form>
+        <form asp-action="SubmitConsolidatedPayment" method="post" enctype="multipart/form-data" class="consolidated-upload-form @(Model.AvailableOutstandingCurrencies.Count > 1 ? "has-currency" : string.Empty)" data-consolidated-upload-form>
             @Html.AntiForgeryToken()
             @if (Model.AvailableOutstandingCurrencies.Count > 1)
             {
@@ -53,7 +53,6 @@
             <div class="form-group mb-0">
                 <label for="ConsolidatedProofImage">@L["PaymentProof"]</label>
                 <input id="ConsolidatedProofImage" name="ProofImage" type="file" accept="image/*" required class="form-control" />
-                <small class="field-hint">@L["AllImageFormatsHint"]</small>
             </div>
             <div class="form-group mb-0">
                 <label for="ConsolidatedNote">@L["OptionalNote"]</label>
@@ -62,6 +61,7 @@
             <div class="consolidated-upload-submit">
                 <button type="submit" class="btn btn-primary">@L["UploadConsolidatedProof"]</button>
             </div>
+            <small class="field-hint consolidated-upload-hint">@L["AllImageFormatsHint"]</small>
         </form>
     </section>
 }

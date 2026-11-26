@@ -335,8 +335,13 @@
 .consolidated-allocation-row a { color:var(--emerald); }
 .consolidated-allocation-row small { display:block; color:var(--muted); font-size:.72rem; margin-top:2px; }
 .consolidated-allocation-amounts { text-align:right; flex-shrink:0; }
-.consolidated-upload-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; align-items:end; }
-.consolidated-upload-submit { display:flex; justify-content:flex-end; }
+.consolidated-upload-form { display:grid; grid-template-columns:minmax(220px,1fr) minmax(220px,1.15fr) auto; gap:6px 14px; align-items:end; }
+.consolidated-upload-form.has-currency { grid-template-columns:minmax(110px,140px) minmax(200px,1fr) minmax(200px,1.15fr) auto; }
+.consolidated-upload-form .form-control,.consolidated-upload-form .form-select,.consolidated-upload-submit .btn { height:43px; box-sizing:border-box; }
+.consolidated-upload-form input[type="file"].form-control { padding:.48rem .75rem; line-height:1.45; }
+.consolidated-upload-submit { display:flex; justify-content:flex-end; align-items:flex-end; }
+.consolidated-upload-submit .btn { display:inline-flex; align-items:center; justify-content:center; white-space:nowrap; padding:0 1.25rem; }
+.consolidated-upload-hint { grid-column:1/-1; display:block; color:var(--muted); font-size:.76rem; margin-top:2px; }
 .notification-type-consolidatedpaymentsubmitted { border-left-color:#d99a14; }
 .notification-type-consolidatedpaymentsubmitted .notification-icon { background:#fff2ce; color:#a86c00; }
 .notification-type-consolidatedpaymentconfirmed,.notification-type-cashpaymentrecorded { border-left-color:#0b9b64; }
@@ -344,5 +349,5 @@
 .notification-type-consolidatedpaymentrejected { border-left-color:#cf3c55; }
 .notification-type-consolidatedpaymentrejected .notification-icon { background:#ffe8ec; color:#bd3047; }
 @media(max-width:1050px) { .member-balance-detail-grid { grid-template-columns:minmax(0,1fr); } }
-@media(max-width:760px) { .confirm-inputs-grid { grid-template-columns:minmax(0,1fr); } .pending-confirm-actions .btn,.consolidated-upload-submit .btn { width:100%; } .pending-reject-form { flex-direction:column; align-items:stretch; } }
+@media(max-width:760px) { .confirm-inputs-grid,.consolidated-upload-form,.consolidated-upload-form.has-currency { grid-template-columns:minmax(0,1fr); gap:12px; } .consolidated-upload-hint { order:4; margin-top:-4px; } .pending-confirm-actions .btn,.consolidated-upload-submit .btn { width:100%; } .pending-reject-form { flex-direction:column; align-items:stretch; } }
 @media(max-width:420px) { .pending-request-card { padding:14px; } .consolidated-allocation-row { align-items:flex-start; flex-direction:column; } .consolidated-allocation-amounts { text-align:left; } .confirm-inputs-grid { grid-template-columns:minmax(0,1fr); } }
