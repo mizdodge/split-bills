@@ -34,13 +34,15 @@ public sealed class PaymentWorkflowService(
         if (participant is null || participant.AccountLink?.UserId != currentUserId)
             return Failure("Tagihan tidak ditemukan.", "BillNotFound");
         if (participant.Transaction?.Status == TransactionStatus.Draft)
-            return Failure("Pembagian sedang diedit. Tunggu sampai pembagian disimpan kembali.", "SplitPendingReview");
+            return new PaymentWorkflowResult(false, "Pembagian sedang diedit. Tunggu sampai pembagian disimpan kembali.", participant.TransactionId, "SplitPendingReview");
+        if (participant.PaymentStatus == ParticipantPaymentStatus.Paid)
+            return new PaymentWorkflowResult(false, "Tagihan ini sudah lunas.", participant.TransactionId, "PaymentAlreadyPaid");
         if (participant.PaymentStatus is not (ParticipantPaymentStatus.Unpaid or ParticipantPaymentStatus.Partial))
-            return Failure("Tagihan ini tidak sedang menunggu pembayaran.", "PaymentNotWaiting");
+            return new PaymentWorkflowResult(false, "Tagihan ini tidak sedang menunggu pembayaran.", participant.TransactionId, "PaymentNotWaiting");
         if (requireProof && proof is null)
-            return Failure("Bukti pembayaran wajib diunggah.", "InvalidPaymentProof");
+            return new PaymentWorkflowResult(false, "Bukti pembayaran wajib diunggah.", participant.TransactionId, "InvalidPaymentProof");
         if (participant.PaymentApprovals.Any(x => x.Status == PaymentApprovalStatus.Pending))
-            return Failure("Pembayaran ini sudah menunggu konfirmasi.", "PaymentAlreadyAwaiting");
+            return new PaymentWorkflowResult(false, "Pembayaran ini sudah menunggu konfirmasi.", participant.TransactionId, "PaymentAlreadyAwaiting");
 
         var now = DateTimeOffset.UtcNow;
         var previousStatus = participant.PaymentStatus;

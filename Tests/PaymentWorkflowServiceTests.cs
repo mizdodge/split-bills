@@ -8,7 +8,7 @@ namespace Splitbill.Tests;
 
 public sealed class PaymentWorkflowServiceTests : IDisposable
 {
-    private readonly SqliteConnection connection = new("Data Source=:memory:;Foreign Keys=True");
+    private readonly SqliteConnection connection = new($"Data Source=payment-race-{Guid.NewGuid():N};Mode=Memory;Cache=Shared;Foreign Keys=True");
     private readonly ApplicationDbContext db;
     private readonly long participantId;
 
@@ -106,6 +106,58 @@ public sealed class PaymentWorkflowServiceTests : IDisposable
 
         Assert.False(result.Succeeded);
         Assert.Empty(await db.PaymentApprovals.ToListAsync());
+    }
+
+    [Fact]
+    public async Task MemberUploadAfterAdminMarkedPaid_ReturnsOwnedBillAndPaidMessage()
+    {
+        Assert.True((await Service().MarkPaidAsync(participantId, "owner", true)).Succeeded);
+        db.ChangeTracker.Clear();
+
+        var result = await Service().SubmitClaimAsync(participantId, "member",
+            new StoredPaymentProof("proof.jpg", "proof.jpg", "image/jpeg"));
+
+        Assert.False(result.Succeeded);
+        Assert.Equal("PaymentAlreadyPaid", result.MessageKey);
+        Assert.Equal(await db.Transactions.Select(x => x.Id).SingleAsync(), result.TransactionId);
+        Assert.Equal(ParticipantPaymentStatus.Paid, await db.TransactionParticipants.Select(x => x.PaymentStatus).SingleAsync());
+        Assert.Empty(await db.PaymentApprovals.ToListAsync());
+    }
+
+    [Fact]
+    public async Task ConcurrentAdminMarkPaidAndProofUpload_LeaveNoPendingApproval()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(connection.ConnectionString).Options;
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var admin = Task.Run(async () =>
+        {
+            await start.Task;
+            await using var adminDb = new ApplicationDbContext(options);
+            return await new PaymentWorkflowService(adminDb).MarkPaidAsync(participantId, "owner", true);
+        });
+        var member = Task.Run(async () =>
+        {
+            await start.Task;
+            await using var memberDb = new ApplicationDbContext(options);
+            return await new PaymentWorkflowService(memberDb).SubmitClaimAsync(participantId, "member",
+                new StoredPaymentProof("proof.jpg", "proof.jpg", "image/jpeg"));
+        });
+
+        start.SetResult();
+        await Task.WhenAll(admin, member);
+
+        Assert.True((await admin).Succeeded);
+        var claim = await member;
+        var bill = await db.TransactionParticipants.AsNoTracking().Include(x => x.PaymentApprovals).SingleAsync();
+        Assert.Equal(ParticipantPaymentStatus.Paid, bill.PaymentStatus);
+        if (claim.Succeeded)
+            Assert.Equal(PaymentApprovalStatus.Approved, Assert.Single(bill.PaymentApprovals).Status);
+        else
+        {
+            Assert.Equal("PaymentAlreadyPaid", claim.MessageKey);
+            Assert.Equal(bill.TransactionId, claim.TransactionId);
+            Assert.Empty(bill.PaymentApprovals);
+        }
     }
 
     private PaymentWorkflowService Service() => new(db);

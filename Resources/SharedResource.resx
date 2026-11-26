@@ -881,7 +881,7 @@
     <value>Pembayaran dikirim dan menunggu konfirmasi.</value>
   </data>
   <data name="PaymentAlreadyPaid" xml:space="preserve">
-    <value>Pembayaran sudah ditandai Paid.</value>
+    <value>Tagihan ini sudah lunas.</value>
   </data>
   <data name="PaymentMarkedPaid" xml:space="preserve">
     <value>Pembayaran ditandai Paid.</value>

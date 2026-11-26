@@ -881,7 +881,7 @@
     <value>Payment submitted and awaiting confirmation.</value>
   </data>
   <data name="PaymentAlreadyPaid" xml:space="preserve">
-    <value>Payment is already marked Paid.</value>
+    <value>This bill has already been paid.</value>
   </data>
   <data name="PaymentMarkedPaid" xml:space="preserve">
     <value>Payment marked Paid.</value>
