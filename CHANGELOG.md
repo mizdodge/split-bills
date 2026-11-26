@@ -1,3 +1,8 @@
+## 1.5.1 — 2026-11-23
+
+- Aligned the consolidated payment proof upload form on `/MyBills` (`Payment proof`, `Note (optional)`, and `Submit payment proof`) to a uniform single-row `43px` control height with the format hint placed on a dedicated full-width row underneath.
+- Added `<DefaultItemExcludes>` in `Splitbill.csproj` so local backup/publish folders never interfere with MSBuild resource globbing.
+
 ## 1.5.0 — 2026-11-20
 
 - Added role-scoped **Member balances** (`/MemberBalances`) and **Member balance detail** (`/MemberBalances/Details/{id}`) screens for Admin and Moderator, surfacing active unpaid/partial bill counts, original billed totals, outstanding balances, oldest outstanding bill age, pending payment proofs, searchable member lists prioritized by highest balance and oldest bill, oldest-to-newest FIFO bill breakdown, complete payment/allocation audit history, and FIFO **Record cash payment** entry.
