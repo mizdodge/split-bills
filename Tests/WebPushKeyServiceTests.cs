@@ -151,6 +151,54 @@ public sealed class WebPushKeyServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ProcessorDeliversConsolidatedPaymentSubmittedPointingToApprovalsFocusRequest()
+    {
+        const string userId = "moderator";
+        db.Users.AddRange(
+            new ApplicationUser { Id = userId, UserName = userId, DisplayName = "Mod" },
+            new ApplicationUser { Id = "member1", UserName = "member1", DisplayName = "Agi" });
+        db.Roles.Add(new IdentityRole { Id = "moderator-role", Name = DatabaseSeeder.ModeratorRole, NormalizedName = "MODERATOR" });
+        db.UserRoles.Add(new IdentityUserRole<string> { UserId = userId, RoleId = "moderator-role" });
+        await db.SaveChangesAsync();
+
+        await new WebPushKeyService(db, secrets).EnsureAsync();
+        var subscriptionService = new WebPushSubscriptionService(db, secrets);
+        await subscriptionService.UpsertAsync(userId, new WebPushSubscriptionInput(
+            "https://push.example.test/subscription/consolidated", "p256dh", "auth", "inst-consolidated", "id-ID", null, null));
+
+        var request = new ConsolidatedPaymentRequest
+        {
+            MemberUserId = "member1",
+            UploadedByUserId = "member1",
+            PaymentType = ConsolidatedPaymentType.TransferProof,
+            Status = ConsolidatedPaymentStatus.Pending,
+            CurrencyCode = "IDR",
+            PaymentDate = DateOnly.FromDateTime(DateTime.Today),
+            SubmittedAt = DateTimeOffset.UtcNow,
+            AiExtractedAmount = 88_204m
+        };
+        db.ConsolidatedPaymentRequests.Add(request);
+        var notification = new UserNotification
+        {
+            UserId = userId,
+            ConsolidatedPaymentRequest = request,
+            Type = NotificationType.ConsolidatedPaymentSubmitted,
+            CreatedAt = DateTimeOffset.UtcNow,
+            IsRead = false
+        };
+        db.UserNotifications.Add(notification);
+        await new WebPushOutboxService(db).EnqueueAsync(notification, DateTimeOffset.UtcNow);
+        await db.SaveChangesAsync();
+
+        var transport = new RecordingTransport();
+        var processor = new WebPushDeliveryProcessor(db, transport, Microsoft.Extensions.Logging.Abstractions.NullLogger<WebPushDeliveryProcessor>.Instance);
+        Assert.Equal(1, await processor.ProcessDueAsync(1));
+        Assert.NotNull(transport.Payload);
+        Assert.Contains($"/Payments/Approvals?focusRequest={request.Id}", transport.Payload);
+        Assert.Contains("Agi", transport.Payload);
+    }
+
+    [Fact]
     public async Task ProcessorDisablesGoneEndpointAndDeadLettersDelivery()
     {
         const string userId = "moderator";

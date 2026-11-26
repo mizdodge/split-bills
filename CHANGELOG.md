@@ -1,5 +1,7 @@
 ## 1.5.1 — 2026-11-23
 
+- Added pending **Consolidated FIFO Payment Approvals** directly to `/Payments/Approvals` alongside single-bill claims (including AI extracted amount, proof modal viewer, editable final amount, live server-side FIFO allocation preview, overpayment/duplicate guards, and Confirm/Reject actions returning to `/Payments/Approvals`).
+- Updated in-app notifications (`/Notifications`), Web Push notifications (`WebPushDeliveryProcessor`), and SharePoint/Teams outbox notifications (`SharePointNotificationOutboxService`) for `ConsolidatedPaymentSubmitted` to deep-link directly to `/Payments/Approvals?focusRequest={id}` (with quick link to `/MemberBalances`).
 - Aligned the consolidated payment proof upload form on `/MyBills` (`Payment proof`, `Note (optional)`, and `Submit payment proof`) to a uniform single-row `43px` control height with the format hint placed on a dedicated full-width row underneath.
 - Added `<DefaultItemExcludes>` in `Splitbill.csproj` so local backup/publish folders never interfere with MSBuild resource globbing.
 

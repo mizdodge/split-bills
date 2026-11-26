@@ -2507,7 +2507,7 @@ Poin prioritas kamu direset ke 0. Buka rincian untuk melihat perubahan poin.</va
 
 Nominal terbaca AI: {2}
 
-Buka menu Saldo member di SplitBill untuk meninjau pratinjau FIFO dan mengonfirmasinya.</value></data>
+Buka menu Konfirmasi atau Saldo member di SplitBill untuk meninjau pratinjau FIFO dan mengonfirmasinya.</value></data>
   <data name="SharePointOpenMemberBalances" xml:space="preserve"><value>Buka Saldo member</value></data>
   <data name="SharePointConsolidatedRejectedTitle" xml:space="preserve"><value>Pembayaran konsolidasi ditolak oleh {0}</value></data>
   <data name="SharePointConsolidatedRejectedBody" xml:space="preserve"><value>Halo {0},

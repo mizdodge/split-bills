@@ -113,7 +113,12 @@ public sealed class MyBillDetailsViewModel
 
 public sealed class PaymentApprovalListViewModel
 {
+    public long? FocusApprovalId { get; set; }
+    public long? FocusRequestId { get; set; }
+    public int TotalSingleBillCount { get; set; }
+    public int TotalConsolidatedCount { get; set; }
     public List<PaymentApprovalRowViewModel> Approvals { get; set; } = [];
+    public List<PendingConsolidatedRequestItem> ConsolidatedRequests { get; set; } = [];
 }
 
 public sealed class PaymentApprovalRowViewModel

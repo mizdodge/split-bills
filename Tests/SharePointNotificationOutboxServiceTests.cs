@@ -223,5 +223,50 @@ public sealed class SharePointNotificationOutboxServiceTests : IDisposable
         finally { CultureInfo.CurrentUICulture = originalCulture; }
     }
 
+    [Fact]
+    public async Task ConsolidatedPaymentSubmittedAndRejected_CreateLocalizedOutboxRowsPointingToApprovalsAndMyBills()
+    {
+        var originalCulture = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = new CultureInfo("en-US");
+        try
+        {
+            var request = new ConsolidatedPaymentRequest
+            {
+                Id = 91,
+                MemberUserId = "member",
+                UploadedByUserId = "member",
+                PaymentType = ConsolidatedPaymentType.TransferProof,
+                Status = ConsolidatedPaymentStatus.Pending,
+                CurrencyCode = "IDR",
+                AiExtractedAmount = 75_000m,
+                RejectionReason = "Unclear transfer receipt"
+            };
+            var service = new SharePointNotificationOutboxService(db);
+
+            await service.EnqueueConsolidatedPaymentSubmittedAsync(
+                request,
+                "Member",
+                ["owner"],
+                notificationBaseUrl: "https://splitbill.example.com/SplitBill");
+            await service.EnqueueConsolidatedPaymentRejectedAsync(
+                request,
+                "owner",
+                notificationBaseUrl: "https://splitbill.example.com/SplitBill");
+            await db.SaveChangesAsync();
+
+            var submitted = await db.SharePointNotificationOutbox.SingleAsync(x => x.EventId == "consolidated-submitted:91:owner");
+            Assert.Equal(SharePointNotificationEventType.PaymentApprovalRequested, submitted.EventType);
+            Assert.Equal("owner@example.com", submitted.RecipientEmail);
+            Assert.Contains("href=\"https://splitbill.example.com/SplitBill/Payments/Approvals?focusRequest=91\"", submitted.Description);
+
+            var rejected = await db.SharePointNotificationOutbox.SingleAsync(x => x.EventId == "consolidated-rejected:91");
+            Assert.Equal(SharePointNotificationEventType.PaymentRejected, rejected.EventType);
+            Assert.Equal("member@example.com", rejected.RecipientEmail);
+            Assert.Contains("href=\"https://splitbill.example.com/SplitBill/MyBills\"", rejected.Description);
+            Assert.Contains("Unclear transfer receipt", rejected.Description);
+        }
+        finally { CultureInfo.CurrentUICulture = originalCulture; }
+    }
+
     public void Dispose() { db.Dispose(); connection.Dispose(); }
 }

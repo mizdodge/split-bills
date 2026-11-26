@@ -334,7 +334,7 @@ Manage Users uses ASP.NET Core Identity through `IAdminUserService`. Admin can c
 | `POST /MemberBalances/Reject` | Admin, Moderator + antiforgery | Reject pending consolidated request with mandatory reason and no balance changes |
 | `POST /MemberBalances/RecordCash` | Admin, Moderator + antiforgery | Record cash payment using the exact same FIFO allocation rules |
 | `GET /MemberBalances/Proof/{id}` | Admin, Moderator (scoped) | Authorized protected consolidated proof image served from `App_Data/payment-proofs` |
-| `/Payments/Approvals` | Admin, Moderator | Pending Member payment claims; Moderator is limited to owned transactions |
+| `/Payments/Approvals` | Admin, Moderator | Unified pending payment approvals queue: both Consolidated FIFO payment requests (with AI extraction and live FIFO allocation preview) and single-bill payment claims; Moderator is limited to owned transactions |
 | `/Notifications` | Authenticated | Bill/payment notifications with read and read-all actions |
 | `/account/change-password` | Authenticated | Change password with Identity validation |
 | `/AdminSettings` | Admin | AI configuration |

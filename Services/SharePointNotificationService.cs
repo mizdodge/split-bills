@@ -14,7 +14,7 @@ public interface ISharePointNotificationOutboxService
     Task EnqueuePaymentApprovalRequestedAsync(TransactionParticipant participant, PaymentApproval approval, string actorUserId, CancellationToken cancellationToken = default);
     Task EnqueuePaymentRejectedAsync(TransactionParticipant participant, PaymentApproval approval, string actorUserId, CancellationToken cancellationToken = default);
     Task EnqueueFoodPickupSelectedAsync(BillTransaction transaction, FoodPickupAssignment assignment, FoodPickupDrawHistory history, string actorUserId, CancellationToken cancellationToken = default);
-    Task EnqueueConsolidatedPaymentSubmittedAsync(ConsolidatedPaymentRequest request, string memberDisplayName, IReadOnlyList<string> recipientUserIds, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    Task EnqueueConsolidatedPaymentSubmittedAsync(ConsolidatedPaymentRequest request, string memberDisplayName, IReadOnlyList<string> recipientUserIds, string? notificationBaseUrl = null, CancellationToken cancellationToken = default) => Task.CompletedTask;
     Task EnqueueConsolidatedPaymentRejectedAsync(ConsolidatedPaymentRequest request, string actorUserId, string? notificationBaseUrl, CancellationToken cancellationToken = default) => Task.CompletedTask;
 }
 
@@ -106,15 +106,17 @@ public sealed class SharePointNotificationOutboxService(ApplicationDbContext db,
         ConsolidatedPaymentRequest request,
         string memberDisplayName,
         IReadOnlyList<string> recipientUserIds,
+        string? notificationBaseUrl = null,
         CancellationToken cancellationToken = default)
     {
         if (!await IsEnabledAsync(cancellationToken) || recipientUserIds.Count == 0) return;
-        var baseUrl = RequestUrlBuilder.GetBaseUrl(httpContextAccessor?.HttpContext);
+        var baseUrl = notificationBaseUrl ?? RequestUrlBuilder.GetBaseUrl(httpContextAccessor?.HttpContext);
         var users = await UsersAsync(recipientUserIds, cancellationToken);
         var now = DateTimeOffset.UtcNow;
         var amountLabel = request.AiExtractedAmount is > 0m
             ? Money(request.AiExtractedAmount.Value)
             : Text("AiAmountUnreadableShort");
+        var approvalsPath = request.Id > 0 ? $"/Payments/Approvals?focusRequest={request.Id}" : "/Payments/Approvals";
         foreach (var recipientId in recipientUserIds.Distinct(StringComparer.Ordinal))
         {
             if (!users.TryGetValue(recipientId, out var user) || string.IsNullOrWhiteSpace(user.Email) || !user.TeamsNotificationsEnabled)
@@ -131,8 +133,8 @@ public sealed class SharePointNotificationOutboxService(ApplicationDbContext db,
                 Title = Text("SharePointConsolidatedSubmittedTitle", memberDisplayName),
                 Description = TeamsHtml(
                     Text("SharePointConsolidatedSubmittedBody", recipientName, memberDisplayName, amountLabel),
-                    BuildUrl(baseUrl, "/MemberBalances"),
-                    Text("SharePointOpenMemberBalances")),
+                    BuildUrl(baseUrl, approvalsPath),
+                    Text("SharePointOpenApprovals")),
                 TransactionId = 0,
                 TransactionNumber = $"CP-{request.Id}",
                 MerchantName = "MemberBalances",

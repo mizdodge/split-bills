@@ -175,7 +175,7 @@ public sealed class WebPushDeliveryProcessor(
                 body = isEnglish
                     ? $"{memberName} uploaded a payment proof ({reqAmountText})."
                     : $"{memberName} mengunggah bukti pembayaran ({reqAmountText}).",
-                url = reqId.HasValue ? $"/MemberBalances?focusRequest={reqId.Value}" : "/MemberBalances",
+                url = reqId.HasValue ? $"/Payments/Approvals?focusRequest={reqId.Value}" : "/Payments/Approvals",
                 tag = reqId.HasValue ? $"consolidated-submitted-{reqId.Value}" : "consolidated-submitted"
             });
         }

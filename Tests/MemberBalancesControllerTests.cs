@@ -273,6 +273,74 @@ public sealed class MemberBalancesControllerTests : IDisposable
         Assert.Single(filesAfterSecond);
     }
 
+    [Fact]
+    public async Task PaymentsController_Approvals_IncludesBothConsolidatedFifoAndSingleBillApprovalsWithScope()
+    {
+        // Admin bill for member1 (30_000) + Mod1 bill for member1 (25_000) + Admin bill for member2 (40_000)
+        await SeedBillAsync("TRX-APP-ADM1", "Admin Store", "admin", "member1", 30_000m, new DateOnly(2026, 10, 1));
+        await SeedBillAsync("TRX-APP-MOD1", "Mod1 Store", "mod1", "member1", 25_000m, new DateOnly(2026, 10, 2));
+        await SeedBillAsync("TRX-APP-ADM2", "Admin Store 2", "admin", "member2", 40_000m, new DateOnly(2026, 10, 3));
+
+        var svc = CreateBalanceService(new StubAiPaymentProofService(new PaymentProofAiResult { Amount = 45_000m, Confidence = 0.92m }));
+        var c1 = await svc.SubmitConsolidatedProofAsync("member1", await StoreImageAsync(11, 22, 33));
+        var c2 = await svc.SubmitConsolidatedProofAsync("member2", await StoreImageAsync(44, 55, 66));
+
+        // Also submit a single-bill claim on mod1's bill for member1
+        var modParticipantId = await db.TransactionParticipants
+            .Where(x => x.Transaction!.TransactionNumber == "TRX-APP-MOD1")
+            .Select(x => x.Id)
+            .SingleAsync();
+        var workflow = new PaymentWorkflowService(db);
+        var singleClaim = await workflow.SubmitClaimAsync(modParticipantId, "member1", await StoreImageAsync(77, 88, 99));
+        Assert.True(singleClaim.Succeeded);
+
+        // Admin sees both consolidated requests (c1 & c2) and the single-bill claim
+        var adminPaymentsCtrl = PaymentsCtrl("admin", isAdmin: true);
+        var adminView = Assert.IsType<ViewResult>(await adminPaymentsCtrl.Approvals(focus: null, focusRequest: c1.RequestId, default));
+        var adminModel = Assert.IsType<PaymentApprovalListViewModel>(adminView.Model);
+        Assert.Equal(2, adminModel.TotalConsolidatedCount);
+        Assert.Equal(2, adminModel.ConsolidatedRequests.Count);
+        Assert.Equal(1, adminModel.TotalSingleBillCount);
+        Assert.Single(adminModel.Approvals);
+        Assert.Equal(c1.RequestId, adminModel.FocusRequestId);
+
+        // Moderator mod1 sees ONLY member1's consolidated request (with 25_000 scoped balance) + member1's single-bill claim on mod1's transaction, NOT member2
+        var modPaymentsCtrl = PaymentsCtrl("mod1", isAdmin: false);
+        var modView = Assert.IsType<ViewResult>(await modPaymentsCtrl.Approvals(focus: null, focusRequest: null, default));
+        var modModel = Assert.IsType<PaymentApprovalListViewModel>(modView.Model);
+        Assert.Equal(1, modModel.TotalConsolidatedCount);
+        var modConsolidated = Assert.Single(modModel.ConsolidatedRequests);
+        Assert.Equal("member1", modConsolidated.MemberUserId);
+        Assert.Equal(25_000m, modConsolidated.MemberOutstandingBalance);
+        Assert.Equal(1, modModel.TotalSingleBillCount);
+        Assert.Single(modModel.Approvals);
+
+        // Confirming consolidated request from /Payments/Approvals redirects back to /Payments/Approvals
+        var r1 = await db.ConsolidatedPaymentRequests.SingleAsync(x => x.Id == c1.RequestId!.Value);
+        var confirmCtrl = BalancesController("admin", isAdmin: true);
+        var redirectBack = Assert.IsType<LocalRedirectResult>(await confirmCtrl.Confirm(
+            new ConfirmConsolidatedPaymentViewModel { RequestId = r1.Id, ExpectedRowVersion = r1.RowVersion, FinalAmount = 45_000m },
+            returnUrl: "/Payments/Approvals",
+            default));
+        Assert.Equal("/Payments/Approvals", redirectBack.Url);
+    }
+
+    private PaymentsController PaymentsCtrl(string userId, bool isAdmin)
+    {
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, userId),
+            new(ClaimTypes.Role, isAdmin ? DatabaseSeeder.AdminRole : DatabaseSeeder.ModeratorRole)
+        };
+        var http = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "test")) };
+        return new PaymentsController(db, users, new PaymentWorkflowService(db), proofStorage, new TestLocalizer(), CreateBalanceService())
+        {
+            ControllerContext = new ControllerContext { HttpContext = http },
+            TempData = new TempDataDictionary(http, new TestTempDataProvider()),
+            Url = new TestUrlHelper()
+        };
+    }
+
     private MemberBalancesController BalancesController(string userId, bool isAdmin)
     {
         var claims = new List<Claim>

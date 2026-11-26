@@ -728,8 +728,11 @@ public sealed class MemberBalanceService(
         await db.SaveChangesAsync(cancellationToken);
         if (sharePointNotifications is not null && recipientIds.Count > 0)
         {
+            var notificationBaseUrl = outstandingEntries
+                .Select(x => x.Transaction?.NotificationBaseUrl)
+                .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
             await sharePointNotifications.EnqueueConsolidatedPaymentSubmittedAsync(
-                request, DisplayNameFor(member), recipientIds, cancellationToken);
+                request, DisplayNameFor(member), recipientIds, notificationBaseUrl, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         }
         await scope.CommitAsync(cancellationToken);

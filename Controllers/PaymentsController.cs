@@ -14,9 +14,12 @@ namespace Splitbill.Controllers;
 [Authorize(Roles = $"{DatabaseSeeder.AdminRole},{DatabaseSeeder.ModeratorRole}")]
 public sealed class PaymentsController(ApplicationDbContext db, UserManager<ApplicationUser> userManager,
     IPaymentWorkflowService paymentWorkflowService, IPaymentProofStorageService proofStorage,
-    IStringLocalizer<SharedResource> localizer) : Controller
+    IStringLocalizer<SharedResource> localizer, IMemberBalanceService? memberBalanceService = null) : Controller
 {
-    public async Task<IActionResult> Approvals(CancellationToken cancellationToken)
+    private IMemberBalanceService BalanceService =>
+        memberBalanceService ?? new MemberBalanceService(db, new SplitBillCalculator(), proofStorage);
+
+    public async Task<IActionResult> Approvals(long? focus, long? focusRequest, CancellationToken cancellationToken)
     {
         var isAdmin = User.IsInRole(DatabaseSeeder.AdminRole);
         var userId = userManager.GetUserId(User)!;
@@ -26,10 +29,16 @@ public sealed class PaymentsController(ApplicationDbContext db, UserManager<Appl
             .AsQueryable();
         if (!isAdmin) query = query.Where(x => x.Participant!.Transaction!.UploadedByUserId == userId);
         // SQLite cannot translate DateTimeOffset ORDER BY; filter/load first, then sort in memory.
-        var approvals = (await query.ToListAsync(cancellationToken)).OrderBy(x => x.RequestedAt).ToList();
+        var approvals = (await query.ToListAsync(cancellationToken)).OrderBy(x => x.RequestedAt).ThenBy(x => x.Id).ToList();
+        var overview = await BalanceService.GetOverviewAsync(userId, isAdmin, cancellationToken: cancellationToken);
+
         return View(new PaymentApprovalListViewModel
         {
-            Approvals = this.Paginate(approvals.OrderBy(x => x.RequestedAt).ThenBy(x => x.Id).Select(x => new PaymentApprovalRowViewModel
+            FocusApprovalId = focus,
+            FocusRequestId = focusRequest,
+            TotalSingleBillCount = approvals.Count,
+            TotalConsolidatedCount = overview.PendingConfirmationCount,
+            Approvals = this.Paginate(approvals.Select(x => new PaymentApprovalRowViewModel
             {
                 ParticipantId = x.ParticipantId,
                 TransactionId = x.Participant!.TransactionId,
@@ -39,7 +48,8 @@ public sealed class PaymentsController(ApplicationDbContext db, UserManager<Appl
                 Amount = x.Participant.Amount,
                 RequestedAt = x.RequestedAt, ProofOriginalFileName = x.ProofOriginalFileName,
                 HasProof = !string.IsNullOrWhiteSpace(x.ProofFileName), ApprovalId = x.Id
-            }))
+            })),
+            ConsolidatedRequests = this.Paginate(overview.PendingRequests, "consolidatedPage")
         });
     }
 
