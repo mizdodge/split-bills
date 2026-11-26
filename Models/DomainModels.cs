@@ -1,18 +1,23 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Splitbill.Models;
 
 public enum TransactionStatus { Draft, Unpaid, Partial, Paid }
 // Keep the existing SQLite values stable: Unpaid=0 and Paid=1 already exist in live data.
-public enum ParticipantPaymentStatus { Unpaid = 0, Paid = 1, AwaitingConfirmation = 2 }
+public enum ParticipantPaymentStatus { Unpaid = 0, Paid = 1, AwaitingConfirmation = 2, Partial = 3 }
 public enum SplitMethod { Equal, ByItem }
 public enum AiProvider { AzureOpenAi, OpenAi }
 public enum AiApiMode { Responses, ChatCompletions }
 public enum AiProcessingStatus { Processing, Succeeded, Failed }
 public enum ChargeOperation { Add, Subtract }
-public enum PaymentActionType { LegacyStatusChange = 0, MemberSubmitted = 1, ModeratorConfirmed = 2, ModeratorRejected = 3, ModeratorMarkedPaid = 4, ModeratorReopened = 5 }
+public enum PaymentActionType { LegacyStatusChange = 0, MemberSubmitted = 1, ModeratorConfirmed = 2, ModeratorRejected = 3, ModeratorMarkedPaid = 4, ModeratorReopened = 5, ConsolidatedTransferConfirmed = 6, CashPaymentRecorded = 7 }
 public enum PaymentApprovalStatus { Pending = 0, Approved = 1, Rejected = 2 }
-public enum NotificationType { BillAssigned = 0, PaymentSubmitted = 1, PaymentApproved = 2, PaymentRejected = 3, PaymentReopened = 4, PushTest = 5 }
+public enum NotificationType { BillAssigned = 0, PaymentSubmitted = 1, PaymentApproved = 2, PaymentRejected = 3, PaymentReopened = 4, PushTest = 5, ConsolidatedPaymentSubmitted = 6, ConsolidatedPaymentConfirmed = 7, ConsolidatedPaymentRejected = 8, CashPaymentRecorded = 9 }
+public enum ConsolidatedPaymentType { TransferProof = 0, Cash = 1 }
+public enum ConsolidatedPaymentStatus { Pending = 0, Confirmed = 1, Rejected = 2 }
+public enum AiExtractionStatus { NotApplicable = 0, Succeeded = 1, LowConfidence = 2, Unreadable = 3, Failed = 4, ManualOnly = 5 }
+public enum OverpaymentHandling { None = 0, CapToOutstanding = 1 }
 public enum WebPushDeliveryStatus { Pending = 0, Processing = 1, Sent = 2, DeadLetter = 3, Cancelled = 4 }
 public enum SharePointNotificationEventType { BillAssigned = 0, PaymentApprovalRequested = 1, PaymentRejected = 2, FoodPickupSelected = 3 }
 public enum SharePointNotificationStatus { Pending = 0, Processing = 1, Sent = 2, DeadLetter = 3, Cancelled = 4 }
@@ -394,6 +399,7 @@ public sealed class TransactionParticipant
     public BillTransaction? Transaction { get; set; }
     [MaxLength(100)] public string Name { get; set; } = string.Empty;
     public decimal Amount { get; set; }
+    public decimal PaidAmount { get; set; }
     public ParticipantPaymentStatus PaymentStatus { get; set; } = ParticipantPaymentStatus.Unpaid;
     public DateTimeOffset? PaidAt { get; set; }
     public string? MarkedPaidByUserId { get; set; }
@@ -402,6 +408,77 @@ public sealed class TransactionParticipant
     public List<PaymentHistory> PaymentHistories { get; set; } = [];
     public List<PaymentApproval> PaymentApprovals { get; set; } = [];
     public List<GuestAccessLink> GuestAccessLinks { get; set; } = [];
+    public List<ConsolidatedPaymentAllocation> ConsolidatedAllocations { get; set; } = [];
+
+    [NotMapped]
+    public decimal EffectivePaidAmount => PaymentStatus == ParticipantPaymentStatus.Paid
+        ? Math.Max(0m, Math.Round(Amount, 2, MidpointRounding.AwayFromZero))
+        : Math.Clamp(Math.Round(PaidAmount, 2, MidpointRounding.AwayFromZero), 0m, Math.Max(0m, Math.Round(Amount, 2, MidpointRounding.AwayFromZero)));
+
+    [NotMapped]
+    public decimal RemainingAmount => Math.Max(0m, Math.Round(Amount - EffectivePaidAmount, 2, MidpointRounding.AwayFromZero));
+}
+
+public sealed class ConsolidatedPaymentRequest
+{
+    public long Id { get; set; }
+    [MaxLength(450)] public string MemberUserId { get; set; } = string.Empty;
+    public ApplicationUser? MemberUser { get; set; }
+    [MaxLength(450)] public string UploadedByUserId { get; set; } = string.Empty;
+    public ApplicationUser? UploadedByUser { get; set; }
+    public ConsolidatedPaymentType PaymentType { get; set; }
+    public ConsolidatedPaymentStatus Status { get; set; } = ConsolidatedPaymentStatus.Pending;
+    [MaxLength(3)] public string CurrencyCode { get; set; } = "IDR";
+    public DateOnly PaymentDate { get; set; }
+    public DateTimeOffset SubmittedAt { get; set; }
+    [MaxLength(500)] public string? ProofFileName { get; set; }
+    [MaxLength(255)] public string? ProofOriginalFileName { get; set; }
+    [MaxLength(100)] public string? ProofContentType { get; set; }
+    [MaxLength(64)] public string? ProofSha256Hash { get; set; }
+    public bool IsDuplicateProofFlagged { get; set; }
+    public long? DuplicateOfRequestId { get; set; }
+    public AiExtractionStatus AiExtractionStatus { get; set; } = AiExtractionStatus.NotApplicable;
+    public decimal? AiExtractedAmount { get; set; }
+    [MaxLength(10)] public string? AiExtractedCurrency { get; set; }
+    public decimal? AiConfidence { get; set; }
+    public bool AiNeedsReview { get; set; }
+    [MaxLength(150)] public string? AiReferenceNumber { get; set; }
+    public string? AiWarningsJson { get; set; }
+    public string? AiRawResponseJson { get; set; }
+    [MaxLength(1000)] public string? AiErrorMessage { get; set; }
+    public decimal? RequestedFinalAmount { get; set; }
+    public decimal? ConfirmedAmount { get; set; }
+    public decimal OverpaymentExcessAmount { get; set; }
+    [MaxLength(50)] public string? OverpaymentDecision { get; set; }
+    public bool WasAmountManuallyAdjusted { get; set; }
+    [MaxLength(450)] public string? ResolvedByUserId { get; set; }
+    public ApplicationUser? ResolvedByUser { get; set; }
+    public DateTimeOffset? ResolvedAt { get; set; }
+    [MaxLength(500)] public string? Note { get; set; }
+    [MaxLength(500)] public string? RejectionReason { get; set; }
+    [MaxLength(450)] public string? ScopedToUploaderUserId { get; set; }
+    public int RowVersion { get; set; } = 1;
+    public List<ConsolidatedPaymentAllocation> Allocations { get; set; } = [];
+}
+
+public sealed class ConsolidatedPaymentAllocation
+{
+    public long Id { get; set; }
+    public long ConsolidatedPaymentRequestId { get; set; }
+    public ConsolidatedPaymentRequest? ConsolidatedPaymentRequest { get; set; }
+    public long ParticipantId { get; set; }
+    public TransactionParticipant? Participant { get; set; }
+    public long TransactionId { get; set; }
+    public BillTransaction? Transaction { get; set; }
+    public int AllocationOrder { get; set; }
+    public decimal AllocatedAmount { get; set; }
+    public decimal ParticipantAmountBefore { get; set; }
+    public decimal PaidAmountBefore { get; set; }
+    public decimal PaidAmountAfter { get; set; }
+    public decimal RemainingAmountAfter { get; set; }
+    public ParticipantPaymentStatus StatusBefore { get; set; }
+    public ParticipantPaymentStatus StatusAfter { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 public sealed class ParticipantAccountLink
@@ -436,6 +513,8 @@ public sealed class UserNotification
     public TransactionParticipant? Participant { get; set; }
     public long? PaymentApprovalId { get; set; }
     public PaymentApproval? PaymentApproval { get; set; }
+    public long? ConsolidatedPaymentRequestId { get; set; }
+    public ConsolidatedPaymentRequest? ConsolidatedPaymentRequest { get; set; }
     public NotificationType Type { get; set; }
     public bool IsRead { get; set; }
     public DateTimeOffset CreatedAt { get; set; }

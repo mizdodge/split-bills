@@ -36,3 +36,17 @@ public sealed class ReceiptItemAiResult
     [JsonPropertyName("totalPrice")] public decimal TotalPrice { get; set; }
     [JsonPropertyName("confidence")] public decimal Confidence { get; set; }
 }
+
+public sealed class PaymentProofAiResult
+{
+    [JsonPropertyName("schemaVersion")] public string SchemaVersion { get; set; } = "1.0";
+    [JsonPropertyName("amount")] public decimal? Amount { get; set; }
+    [JsonPropertyName("currency")] public string Currency { get; set; } = "IDR";
+    [JsonPropertyName("transferDate")] public string? TransferDate { get; set; }
+    [JsonPropertyName("referenceNumber")] public string? ReferenceNumber { get; set; }
+    [JsonPropertyName("senderName")] public string? SenderName { get; set; }
+    [JsonPropertyName("recipientName")] public string? RecipientName { get; set; }
+    [JsonPropertyName("confidence")] public decimal Confidence { get; set; }
+    [JsonPropertyName("needsReview")] public bool NeedsReview { get; set; }
+    [JsonPropertyName("warnings")] public List<string> Warnings { get; set; } = [];
+}

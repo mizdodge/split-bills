@@ -54,7 +54,10 @@ public sealed class MyBillsViewModel
     public decimal UnpaidAmount { get; set; }
     public decimal AwaitingAmount { get; set; }
     public decimal PaidAmount { get; set; }
+    public int ActiveOutstandingCount { get; set; }
+    public List<string> AvailableOutstandingCurrencies { get; set; } = [];
     public List<MyBillRowViewModel> Bills { get; set; } = [];
+    public List<ConsolidatedPaymentHistoryItem> ConsolidatedRequests { get; set; } = [];
 }
 
 public sealed class MyBillRowViewModel
@@ -65,6 +68,8 @@ public sealed class MyBillRowViewModel
     public string MerchantName { get; set; } = string.Empty;
     public DateOnly? TransactionDate { get; set; }
     public decimal Amount { get; set; }
+    public decimal PaidAmount { get; set; }
+    public decimal RemainingAmount { get; set; }
     public string CurrencyCode { get; set; } = "IDR";
     public ParticipantPaymentStatus PaymentStatus { get; set; }
     public string MenuDetail { get; set; } = string.Empty;
@@ -82,6 +87,8 @@ public sealed class MyBillDetailsViewModel
     public string MerchantName { get; set; } = string.Empty;
     public DateOnly? TransactionDate { get; set; }
     public decimal Amount { get; set; }
+    public decimal PaidAmount { get; set; }
+    public decimal RemainingAmount { get; set; }
     public string CurrencyCode { get; set; } = "IDR";
     public string ReportingCurrencyCode { get; set; } = "IDR";
     public decimal ExchangeRateToReporting { get; set; } = 1m;
@@ -101,6 +108,7 @@ public sealed class MyBillDetailsViewModel
     public List<MyBillBreakdownAdjustmentViewModel> Adjustments { get; set; } = [];
     public List<string> ReceiptImageUrls { get; set; } = [];
     public List<PaymentAttemptViewModel> PaymentAttempts { get; set; } = [];
+    public List<ConsolidatedAllocationDetailItem> ConsolidatedAllocations { get; set; } = [];
 }
 
 public sealed class PaymentApprovalListViewModel
@@ -141,4 +149,10 @@ public sealed class NotificationRowViewModel
     public long? ParticipantId { get; set; }
     public long? PaymentApprovalId { get; set; }
     public string? RejectionReason { get; set; }
+    public long? ConsolidatedPaymentRequestId { get; set; }
+    public string? ConsolidatedMemberName { get; set; }
+    public decimal? ConsolidatedAmount { get; set; }
+    public string? ConsolidatedCurrency { get; set; }
+    public string? ConsolidatedRejectionReason { get; set; }
+    public ConsolidatedPaymentType? ConsolidatedType { get; set; }
 }

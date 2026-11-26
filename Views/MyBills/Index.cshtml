@@ -1,17 +1,141 @@
 @model MyBillsViewModel
+@using System.Globalization
 @using Splitbill.Models
-@{ ViewData["Title"] = L["MyBills"]; }
+@using Splitbill.ViewModels
+@{
+    ViewData["Title"] = L["MyBills"];
+    string FormatMoney(decimal amount, string? currencyCode = "IDR")
+    {
+        var label = string.IsNullOrWhiteSpace(currencyCode) || currencyCode == "IDR" ? "Rp" : currencyCode;
+        var format = label == "Rp" && decimal.Truncate(amount) == amount ? "N0" : "N2";
+        return $"{label} {amount.ToString(format, CultureInfo.CurrentUICulture)}";
+    }
+    string RequestStatusLabel(ConsolidatedPaymentStatus status) =>
+        status == ConsolidatedPaymentStatus.Confirmed ? L["Confirmed"].Value : status == ConsolidatedPaymentStatus.Rejected ? L["Rejected"].Value : L["Pending"].Value;
+    string RequestStatusCss(ConsolidatedPaymentStatus status) =>
+        status == ConsolidatedPaymentStatus.Confirmed ? "paid" : status == ConsolidatedPaymentStatus.Rejected ? "unpaid" : "partial";
+}
 <div class="page-heading"><div><span class="eyebrow">@L["MyBills"]</span><h1>@L["MyBills"]</h1><p>@L["MyBillsDescription"]</p></div></div>
 <div class="stat-grid report-stats">
     <article class="stat-card"><span class="stat-icon warning">◔</span><div><small>@L["UnpaidAmount"]</small><strong class="money-small">Rp @Model.UnpaidAmount.ToString("N0")</strong></div></article>
     <article class="stat-card"><span class="stat-icon">…</span><div><small>@L["AwaitingAmount"]</small><strong class="money-small">Rp @Model.AwaitingAmount.ToString("N0")</strong></div></article>
     <article class="stat-card"><span class="stat-icon success">✓</span><div><small>@L["PaidAmount"]</small><strong class="money-small">Rp @Model.PaidAmount.ToString("N0")</strong></div></article>
 </div>
+
+@if (Model.ActiveOutstandingCount > 0)
+{
+    <section class="content-card mt-4 consolidated-upload-card">
+        <div class="section-head">
+            <div>
+                <h2>@L["ConsolidatedPaymentUploadTitle"]</h2>
+                <p>@L["ConsolidatedPaymentUploadHint"]</p>
+            </div>
+            <span class="status unpaid">@L["BillCount", Model.ActiveOutstandingCount]</span>
+        </div>
+        <form asp-action="SubmitConsolidatedPayment" method="post" enctype="multipart/form-data" class="consolidated-upload-form" data-consolidated-upload-form>
+            @Html.AntiForgeryToken()
+            @if (Model.AvailableOutstandingCurrencies.Count > 1)
+            {
+                <div class="form-group mb-0">
+                    <label for="ConsolidatedCurrencyCode">@L["Currency"]</label>
+                    <select id="ConsolidatedCurrencyCode" name="CurrencyCode" class="form-select">
+                        @foreach (var code in Model.AvailableOutstandingCurrencies)
+                        {
+                            <option value="@code">@code</option>
+                        }
+                    </select>
+                </div>
+            }
+            else if (Model.AvailableOutstandingCurrencies.Count == 1)
+            {
+                <input type="hidden" name="CurrencyCode" value="@Model.AvailableOutstandingCurrencies[0]" />
+            }
+            <div class="form-group mb-0">
+                <label for="ConsolidatedProofImage">@L["PaymentProof"]</label>
+                <input id="ConsolidatedProofImage" name="ProofImage" type="file" accept="image/*" required class="form-control" />
+                <small class="field-hint">@L["AllImageFormatsHint"]</small>
+            </div>
+            <div class="form-group mb-0">
+                <label for="ConsolidatedNote">@L["OptionalNote"]</label>
+                <input id="ConsolidatedNote" name="Note" type="text" maxlength="500" class="form-control" placeholder='@L["OptionalNotePlaceholder"]' />
+            </div>
+            <div class="consolidated-upload-submit">
+                <button type="submit" class="btn btn-primary">@L["UploadConsolidatedProof"]</button>
+            </div>
+        </form>
+    </section>
+}
+
 <section class="content-card mt-4">
     <div class="section-head"><div><h2>@L["Details"]</h2><p>@L["MyBillsDescription"]</p></div></div>
     @if (Model.Bills.Count == 0) { <div class="empty-inline"><span>✓</span><strong>@L["NoBills"]</strong><p>@L["BillAssignedHint"]</p></div> }
     else { <div class="table-responsive"><table class="app-table"><thead><tr><th>@L["Date"]</th><th>@L["Merchant"]</th><th>@L["Menu"]</th><th>@L["Amount"]</th><th>@L["PaymentStatus"]</th><th></th></tr></thead><tbody>
-        @foreach (var bill in Model.Bills) { <tr><td>@(bill.TransactionDate?.ToString("dd MMM yyyy") ?? "-")</td><td><strong>@bill.MerchantName</strong><small>@bill.TransactionNumber</small></td><td class="text-wrap member-item-summary"><div class="member-menu-list">@foreach (var item in bill.ItemDetails.Take(2)) { <div><span>@item.Name <small>× @item.Quantity.ToString("0.##")</small></span><strong>Rp @item.Amount.ToString("N0")</strong></div> }@if (bill.AdditionalItemCount > 0) { <small class="more-items">+@bill.AdditionalItemCount @L["MoreMenuItems"]</small> }</div>@if (bill.ItemDetails.Count == 0) { <span>@bill.MenuDetail</span> }</td><td><strong>Rp @bill.Amount.ToString("N0")</strong></td><td><span class="status @bill.PaymentStatus.ToString().ToLowerInvariant()">@L[bill.PaymentStatus.ToString()]</span></td><td><a class="btn btn-sm btn-soft" asp-action="Details" asp-route-id="@bill.ParticipantId">@L["Details"]</a></td></tr> }
+        @foreach (var bill in Model.Bills) { <tr><td>@(bill.TransactionDate?.ToString("dd MMM yyyy") ?? "-")</td><td><strong>@bill.MerchantName</strong><small>@bill.TransactionNumber</small></td><td class="text-wrap member-item-summary"><div class="member-menu-list">@foreach (var item in bill.ItemDetails.Take(2)) { <div><span>@item.Name <small>× @item.Quantity.ToString("0.##")</small></span><strong>Rp @item.Amount.ToString("N0")</strong></div> }@if (bill.AdditionalItemCount > 0) { <small class="more-items">+@bill.AdditionalItemCount @L["MoreMenuItems"]</small> }</div>@if (bill.ItemDetails.Count == 0) { <span>@bill.MenuDetail</span> }</td><td><strong>@FormatMoney(bill.Amount, bill.CurrencyCode)</strong>@if (bill.PaidAmount > 0m && bill.RemainingAmount > 0m) { <small>@L["PaidShort"]: @FormatMoney(bill.PaidAmount, bill.CurrencyCode) · @L["RemainingShort"]: @FormatMoney(bill.RemainingAmount, bill.CurrencyCode)</small> }</td><td><span class="status @bill.PaymentStatus.ToString().ToLowerInvariant()">@L[bill.PaymentStatus.ToString()]</span></td><td><a class="btn btn-sm btn-soft" asp-action="Details" asp-route-id="@bill.ParticipantId">@L["Details"]</a></td></tr> }
     </tbody></table></div> }
 @if (ViewData["Pagination:page"] is PaginationViewModel pagination) { <partial name="_Pagination" model="pagination" /> }
 </section>
+
+@if (Model.ConsolidatedRequests.Count > 0)
+{
+    <section class="content-card mt-4">
+        <div class="section-head">
+            <div>
+                <h2>@L["ConsolidatedPaymentHistory"]</h2>
+                <p>@L["ConsolidatedPaymentMemberHistoryHint"]</p>
+            </div>
+        </div>
+        <div class="consolidated-history-list">
+            @foreach (var req in Model.ConsolidatedRequests)
+            {
+                <article class="consolidated-history-card">
+                    <div class="consolidated-history-head">
+                        <div class="consolidated-history-badges">
+                            <span class="payment-type-badge @(req.PaymentType == ConsolidatedPaymentType.Cash ? "cash" : "transfer")">@(req.PaymentType == ConsolidatedPaymentType.Cash ? L["CashPayment"] : L["TransferProof"])</span>
+                            <span class="status @RequestStatusCss(req.Status)">@RequestStatusLabel(req.Status)</span>
+                        </div>
+                        <strong>@(req.ConfirmedAmount.HasValue ? FormatMoney(req.ConfirmedAmount.Value, req.CurrencyCode) : req.AiExtractedAmount is > 0m ? FormatMoney(req.AiExtractedAmount.Value, req.CurrencyCode) : L["Pending"].Value)</strong>
+                    </div>
+                    <div class="consolidated-history-meta">
+                        <small>@req.SubmittedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")@(!string.IsNullOrWhiteSpace(req.ResolverDisplayName) ? $" · {req.ResolverDisplayName}" : string.Empty)</small>
+                        @if (!string.IsNullOrWhiteSpace(req.RejectionReason))
+                        {
+                            <p class="text-danger mb-1 mt-1"><strong>@L["RejectReason"]:</strong> @req.RejectionReason</p>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(req.Note))
+                        {
+                            <small>@L["Note"]: @req.Note</small>
+                        }
+                    </div>
+                    @if (req.HasProof)
+                    {
+                        <div class="mt-2">
+                            <button type="button" class="btn btn-sm btn-soft" data-proof-viewer data-viewer-group="my-consolidated-proof" data-viewer-url="@Url.Action("ConsolidatedProof", new { id = req.RequestId })" data-viewer-title='@L["PaymentProof"]'>@L["ViewProof"]</button>
+                        </div>
+                    }
+                    @if (req.Allocations.Count > 0)
+                    {
+                        <div class="consolidated-allocation-list mt-3">
+                            @foreach (var alloc in req.Allocations)
+                            {
+                                <div class="consolidated-allocation-row">
+                                    <div>
+                                        <a asp-action="Details" asp-route-id="@alloc.ParticipantId"><strong>@alloc.MerchantName</strong></a>
+                                        <small>@alloc.TransactionNumber · @alloc.EffectiveDate.ToString("dd MMM yyyy")</small>
+                                    </div>
+                                    <div class="consolidated-allocation-amounts">
+                                        <strong>@FormatMoney(alloc.AllocatedAmount, req.CurrencyCode)</strong>
+                                        <small><span class="status @alloc.StatusAfter.ToString().ToLowerInvariant()">@L[alloc.StatusAfter.ToString()]</span>@(alloc.RemainingAfter > 0m ? $" · {L["RemainingShort"]}: {FormatMoney(alloc.RemainingAfter, req.CurrencyCode)}" : string.Empty)</small>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </article>
+            }
+        </div>
+        @if (ViewData["Pagination:consolidatedPage"] is PaginationViewModel consolidatedPager) { <partial name="_Pagination" model="consolidatedPager" /> }
+    </section>
+}
+@section Scripts {
+    <script src="~/js/member-balances.js" asp-append-version="true"></script>
+}

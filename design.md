@@ -155,6 +155,7 @@ Do not create a new global breakpoint unless the existing thresholds cannot expr
 | Dashboard | Yes | Yes | Yes, personal dashboard |
 | Upload receipt | Yes | Yes | No |
 | Transactions | Yes | Yes, owned only | No |
+| Member balances | Yes | Yes, owned only | No |
 | Report | Yes | Yes, owned only | Yes, member scope |
 | My bills | Yes | Yes | Yes |
 | Approvals | Yes | Yes, owned only | No |
@@ -464,7 +465,8 @@ Before merging a user-interface change, confirm:
 | Dashboard patterns | `Views/Dashboard/Index.cshtml` |
 | Receipt wizard | `Views/Transactions/Upload.cshtml`, `Review.cshtml`, `Split.cshtml` |
 | Operational transaction view | `Views/Transactions/Details.cshtml` |
-| Participant transparency view | `Views/MyBills/Details.cshtml` |
+| Member balances & FIFO queue | `Views/MemberBalances/Index.cshtml`, `_PendingRequests.cshtml`, `Details.cshtml`, `wwwroot/js/member-balances.js` |
+| Participant transparency view | `Views/MyBills/Index.cshtml`, `Details.cshtml` |
 | Report hierarchy | `Views/Reports/Index.cshtml`, `Details.cshtml` |
 | Guest read-only views | `Views/Guest/MyBill.cshtml`, `Transaction.cshtml` |
 | Share JPEG renderer | `wwwroot/js/transaction-share.js` |
@@ -523,3 +525,9 @@ Place the read-only personal pickup-points card directly after the dashboard hea
 
 ### Admin score correction (v1.4.0)
 Use a separate Correct points section below pickup history and above point audit, with account name/username, current score and a 44px Edit link. Paginate independently; do not nest mutation forms in eligibility labels. The edit screen reuses the Emerald/Lime content card (max 760px), identifies the target and current score, and asks for an integer new total plus required reason. Provide Back/Cancel, Reload score and Save correction with wrapping mobile actions. Show a focusable alert summary and inline field errors; stale forms require explicit reload. The existing shared point-audit card labels manual corrections and shows actor, reason, time and before/after values; long reasons wrap. No probability/financial imagery in score controls.
+
+### Member balances and FIFO payment confirmation (v1.5.0)
+- **Overview (`/MemberBalances`):** Displays four summary cards (`Total outstanding`, `Members with balance`, `Active bills`, `Waiting for confirmation`), the **Waiting for confirmation** review queue above, and the searchable/filterable member balance table below with clickable member names linking directly to `/MemberBalances/Details/{id}`.
+- **Waiting for confirmation queue (`_PendingRequests.cshtml`):** Each card clearly separates AI extraction status badges (`Paid`/`Partial`/`Unpaid`/`Draft` semantics), AI confidence chip, duplicate-proof alert, AI warnings, editable final amount, live server-side FIFO allocation preview table (`.fifo-row-affected` highlighted vs `.fifo-row-untouched`), AI-diff notice banner, overpayment warning banner with explicit cap-to-outstanding checkbox and quick-cap button, modal proof trigger (`_ReceiptModal`, never new tabs), primary FIFO confirm button, and destructive reject form requiring a reason.
+- **Member detail (`/MemberBalances/Details/{id}`):** Summary metrics at top, then a responsive two-column grid (`.member-balance-detail-grid`, collapsing to single column with `minmax(0, 1fr)` under `1050px` so bill tables scroll cleanly inside `.table-responsive` down to `360px` width) placing oldest-to-newest **Outstanding bills (FIFO order)** on the left and **Record cash payment** (with live FIFO preview) plus **Payment & allocation history** (Cash vs Transfer/Proof type pills, `Adjusted from AI` / `Overpayment capped` badges, per-bill allocation outcomes, rejection reasons, and proof modals) on the right.
+- **My Bills (`/MyBills`):** When active unpaid/partial bills exist, renders a clean consolidated proof upload card and chronological consolidated payment request history with proof modal access and allocation breakdown.

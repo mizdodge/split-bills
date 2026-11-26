@@ -1,8 +1,9 @@
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Http;
 
 namespace Splitbill.Services;
 
-public sealed record StoredPaymentProof(string FileName, string OriginalFileName, string ContentType);
+public sealed record StoredPaymentProof(string FileName, string OriginalFileName, string ContentType, string? Sha256Hash = null);
 
 public sealed class PaymentProofException(string message, string messageKey = "InvalidPaymentProof") : Exception(message)
 {
@@ -39,6 +40,7 @@ public sealed class PaymentProofStorageService(IWebHostEnvironment environment, 
         }
         var bytes = processed.Bytes;
         var extension = processed.Extension;
+        var sha256Hash = Convert.ToHexString(SHA256.HashData(bytes));
 
         var directory = ProofDirectory;
         Directory.CreateDirectory(directory);
@@ -51,7 +53,7 @@ public sealed class PaymentProofStorageService(IWebHostEnvironment environment, 
             await using (var output = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
                 await output.WriteAsync(bytes.AsMemory(), cancellationToken);
             File.Move(temporaryPath, destinationPath);
-            return new StoredPaymentProof(fileName, processed.OriginalFileName, processed.ContentType);
+            return new StoredPaymentProof(fileName, processed.OriginalFileName, processed.ContentType, sha256Hash);
         }
         catch
         {

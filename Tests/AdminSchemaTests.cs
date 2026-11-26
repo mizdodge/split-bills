@@ -92,4 +92,112 @@ public sealed class AdminSchemaTests
         db.ChangeTracker.Clear();
         Assert.True(await db.Transactions.Where(x => x.Id == transaction.Id).Select(x => x.RequiresFoodPickup).SingleAsync());
     }
+
+    [Fact]
+    public async Task SchemaUpdaterAppliesMemberBalanceSchemaAdditivelyAndBackfillsPaidAmounts()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:;Foreign Keys=True");
+        await connection.OpenAsync();
+        await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlite(connection).Options);
+        await db.Database.EnsureCreatedAsync();
+
+        var paidUser = new ApplicationUser { Id = "paid-user", UserName = "paid-user", DisplayName = "Paid User" };
+        var unpaidUser = new ApplicationUser { Id = "unpaid-user", UserName = "unpaid-user", DisplayName = "Unpaid User" };
+        var paidParticipant = new TransactionParticipant
+        {
+            Name = "Paid User",
+            Amount = 45_000m,
+            PaidAmount = 0m,
+            PaymentStatus = ParticipantPaymentStatus.Paid,
+            AccountLink = new ParticipantAccountLink { UserId = paidUser.Id }
+        };
+        var unpaidParticipant = new TransactionParticipant
+        {
+            Name = "Unpaid User",
+            Amount = 30_000m,
+            PaidAmount = 0m,
+            PaymentStatus = ParticipantPaymentStatus.Unpaid,
+            AccountLink = new ParticipantAccountLink { UserId = unpaidUser.Id }
+        };
+        var tx = new BillTransaction
+        {
+            TransactionNumber = "LEGACY-001",
+            MerchantName = "Warung",
+            UploadedByUserId = paidUser.Id,
+            GrandTotal = 75_000m,
+            Status = TransactionStatus.Partial,
+            Participants = [paidParticipant, unpaidParticipant]
+        };
+        db.Users.AddRange(paidUser, unpaidUser);
+        db.Transactions.Add(tx);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        // Simulate a pre-v1.5.0 SQLite schema missing consolidated tables/columns and TransactionParticipants.PaidAmount.
+        await using (var cmd = connection.CreateCommand())
+        {
+            cmd.CommandText = """
+                PRAGMA foreign_keys = OFF;
+                DROP TABLE "ConsolidatedPaymentAllocations";
+                DROP TABLE "ConsolidatedPaymentRequests";
+                DROP INDEX IF EXISTS "IX_UserNotifications_ConsolidatedPaymentRequestId";
+                CREATE TABLE "UserNotifications_Legacy" (
+                    "Id" INTEGER NOT NULL CONSTRAINT "PK_UserNotifications" PRIMARY KEY AUTOINCREMENT,
+                    "UserId" TEXT NOT NULL,
+                    "TransactionId" INTEGER NULL,
+                    "PaymentApprovalId" INTEGER NULL,
+                    "Type" INTEGER NOT NULL,
+                    "IsRead" INTEGER NOT NULL,
+                    "CreatedAt" TEXT NOT NULL,
+                    "ParticipantId" INTEGER NULL,
+                    FOREIGN KEY ("UserId") REFERENCES "AspNetUsers" ("Id") ON DELETE CASCADE
+                );
+                DROP TABLE "UserNotifications";
+                ALTER TABLE "UserNotifications_Legacy" RENAME TO "UserNotifications";
+                ALTER TABLE "TransactionParticipants" DROP COLUMN "PaidAmount";
+                PRAGMA foreign_keys = ON;
+                """;
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        await DatabaseSchemaUpdater.EnsureAsync(db);
+        await DatabaseSchemaUpdater.EnsureAsync(db);
+        db.ChangeTracker.Clear();
+
+        var tables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using (var cmd = connection.CreateCommand())
+        {
+            cmd.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table';";
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync()) tables.Add(reader.GetString(0));
+        }
+        Assert.Contains("ConsolidatedPaymentRequests", tables);
+        Assert.Contains("ConsolidatedPaymentAllocations", tables);
+
+        var participantColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using (var cmd = connection.CreateCommand())
+        {
+            cmd.CommandText = "PRAGMA table_info(\"TransactionParticipants\");";
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync()) participantColumns.Add(reader.GetString(1));
+        }
+        Assert.Contains("PaidAmount", participantColumns);
+
+        var notifColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using (var cmd = connection.CreateCommand())
+        {
+            cmd.CommandText = "PRAGMA table_info(\"UserNotifications\");";
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync()) notifColumns.Add(reader.GetString(1));
+        }
+        Assert.Contains("ConsolidatedPaymentRequestId", notifColumns);
+
+        var reloadedPaid = await db.TransactionParticipants.AsNoTracking().SingleAsync(x => x.Id == paidParticipant.Id);
+        var reloadedUnpaid = await db.TransactionParticipants.AsNoTracking().SingleAsync(x => x.Id == unpaidParticipant.Id);
+        Assert.Equal(45_000m, reloadedPaid.PaidAmount);
+        Assert.Equal(0m, reloadedUnpaid.PaidAmount);
+        Assert.Equal(0, await db.ConsolidatedPaymentRequests.CountAsync());
+        Assert.Equal(0, await db.ConsolidatedPaymentAllocations.CountAsync());
+    }
 }

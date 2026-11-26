@@ -73,6 +73,9 @@ Splitbill/
 |-- Controllers/
 |   |-- AccountController.cs          Login, logout, access denied, remote error rendering
 |   |-- DashboardController.cs        Role-scoped overview
+|   |-- MemberBalancesController.cs   Admin/Moderator member balance overview, FIFO confirmation, cash recording, protected proofs
+|   |-- MyBillsController.cs          Linked Member bill view, single-bill claims, consolidated proof upload
+|   |-- PaymentsController.cs         Single-transaction approvals and payment state helpers
 |   |-- TransactionsController.cs     Upload through Paid workflow
 |   |-- ReportsController.cs          Admin/global and Moderator/owned reports
 |   |-- AdminSettingsController.cs    AI provider settings and connection test
@@ -97,7 +100,8 @@ Splitbill/
 |   |-- AiModelCatalogService.cs      Provider model discovery and response parser
 |   |-- AiResponseParser.cs           Responses and Chat Completions parser
 |   |-- ReceiptReviewNormalizer.cs   Flexible review defaults, charge summaries, and rate hints
-|   |-- SplitBillCalculator.cs        Pure deterministic calculation
+|   |-- SplitBillCalculator.cs        Pure deterministic calculation including FIFO allocation
+|   |-- MemberBalanceService.cs       Role-scoped member balances, FIFO confirmation, cash recording, duplicate/overpayment safety
 |   |-- TransactionAccessService.cs   Admin/global and Moderator/owner management rule
 |   |-- TransactionStatusService.cs   Draft/Unpaid/Partial/Paid calculation
 |   |-- MicrosoftIntegrationService.cs Shared Microsoft Entra credentials and status resolution
@@ -170,11 +174,14 @@ BillTransaction (header)
 |-- TransactionItem (receipt lines)
 |   `-- ParticipantItemAllocation
 |-- TransactionCharge (named nominal fee or discount)
-|-- TransactionParticipant (amount per person)
+|-- TransactionParticipant (amount per person, PaidAmount, ParticipantPaymentStatus including Partial)
 |   |-- ParticipantItemAllocation
 |   |-- ParticipantAccountLink
 |   |-- PaymentApproval (proof image and approve/reject decision)
+|   |-- ConsolidatedPaymentAllocation (FIFO link to consolidated transfer or cash request)
 |   `-- PaymentHistory
+|-- ConsolidatedPaymentRequest (consolidated transfer proof or recorded cash request, AI extraction/audit, RowVersion lock)
+|   `-- ConsolidatedPaymentAllocation
 |-- UserNotification
 `-- ReceiptProcessingLog
 ```
@@ -313,11 +320,20 @@ Manage Users uses ASP.NET Core Identity through `IAdminUserService`. Admin can c
 | `/Reports` | Admin, Moderator, Member | Role-scoped report with optional date/status/uploader filters, pickup rotation statistics, and winner names; a Member sees only shared transactions containing their account, with every participant in those bills |
 | `/Reports/Details/{id}` | Admin, Moderator, Member | Dedicated read-only report detail with people, menu, and payment status; Member access requires participation in that transaction |
 | `/Reports/Export` | Admin, Moderator, Member | Date/filter-scoped Excel workbook with summary, payment details, typed-value Pivot per Person, and a populated Pickup Rotation sheet |
-| `/MyBills` | Member | Bills assigned to the signed-in participant |
+| `/MyBills` | Member | Bills assigned to the signed-in participant plus consolidated multi-bill proof upload and history |
+| `POST /MyBills/SubmitConsolidatedPayment` | Authenticated Member + antiforgery | Upload one transfer proof for consolidated FIFO confirmation with AI amount extraction |
+| `GET /MyBills/ConsolidatedProof/{id}` | Linked Member (self) | Authorized protected consolidated payment proof download |
 | `/MyBills/Details/{id}` | Member | Transparent item/charge breakdown, private receipt gallery, and **I've paid** claim action |
 | `GET /Transactions/ShareData/{id}` | Admin or exact uploader | Localized privacy-safe full-transaction sharing projection |
 | `GET /MyBills/ShareData/{id}` | Linked Member | Localized privacy-safe own-bill sharing projection |
 | `/MyBills/ReceiptImage/{participantId}?index=0` | Linked Member | Authorized ordered receipt image for that member's bill |
+| `/MemberBalances` | Admin, Moderator | Waiting for confirmation FIFO queue and searchable member balance overview |
+| `/MemberBalances/Details/{id}` | Admin, Moderator (scoped) | Oldest-to-newest outstanding bills, FIFO cash payment form, and complete payment/allocation history |
+| `POST /MemberBalances/PreviewAllocation` | Admin, Moderator + antiforgery | Read-only C# FIFO allocation preview, AI-diff check, and overpayment detection |
+| `POST /MemberBalances/Confirm` | Admin, Moderator + antiforgery | Atomically confirm consolidated proof request via FIFO with concurrency, duplicate, and overpayment guards |
+| `POST /MemberBalances/Reject` | Admin, Moderator + antiforgery | Reject pending consolidated request with mandatory reason and no balance changes |
+| `POST /MemberBalances/RecordCash` | Admin, Moderator + antiforgery | Record cash payment using the exact same FIFO allocation rules |
+| `GET /MemberBalances/Proof/{id}` | Admin, Moderator (scoped) | Authorized protected consolidated proof image served from `App_Data/payment-proofs` |
 | `/Payments/Approvals` | Admin, Moderator | Pending Member payment claims; Moderator is limited to owned transactions |
 | `/Notifications` | Authenticated | Bill/payment notifications with read and read-all actions |
 | `/account/change-password` | Authenticated | Change password with Identity validation |
@@ -527,3 +543,18 @@ As before, submitting Review marks the bill Draft until Step 3 is confirmed. Ret
 AdminFoodPickup has a separately paginated Correct points table (`pointUsersPage` / `pointUsersPageSize`) when Points is the saved strategy. Admin opens `GET /AdminFoodPickup/AdjustPoints?userId=...` and submits the desired whole-number total (0..1,000,000), expected previous balance and a required 1..500-character reason to the antiforgery POST at the same route. Both controller authorization and the transactional service check the current Admin role; disabled actors are rejected. Target/display metadata is server-owned. A stale balance is rejected without refreshing the hidden expected value; reload is required before retry. Unchanged scores are no-ops.
 
 IFoodPickupPointsService.SetBalanceAsync saves the before/after, actor, reason and UTC time in an immutable ManualAdjustment FoodPickupPointAudit with null TransactionId. GetBalancesAsync interleaves these absolute checkpoints with active transaction rounds (timestamp, rounds before checkpoints on exact ties, then row ID). Corrections survive removal/exclusion of earlier rounds and are consumed exactly once; future effective rounds reset/increment normally. They never alter bill amounts, pickup counts, eligibility or saved collectors. Current dashboard/report/Excel scores include corrections, while manual audit/reasons stay in Admin global history and transaction-filtered audit sections remain transaction-only. No schema/config changes or account seeding. Full usage and recovery boundaries: documentation/guides/FOOD_PICKUP_POINTS.md.
+
+### Member balances and FIFO payment confirmation (v1.5.0)
+
+Admin and Moderator use `/MemberBalances` and `/MemberBalances/Details/{id}` to manage consolidated multi-bill payments without opening transactions one by one. Admin has global scope; Moderator sees and acts strictly on transactions they uploaded. The overview defaults to descending outstanding balance followed by oldest outstanding bill date, provides name search and balance/pending filters, and exposes summary metrics plus the **Waiting for confirmation** queue. The detail view lists outstanding bills ordered oldest-to-newest alongside consolidated transfer/cash audit history and an inline **Record cash payment** form.
+
+Members upload a single payment proof image from `/MyBills` (`POST /MyBills/SubmitConsolidatedPayment`). Protected images are validated, normalized via Magick.NET, hashed (SHA-256), and stored under `App_Data/payment-proofs` using GUID filenames, never under `wwwroot`. Existing DPAPI-encrypted AI settings invoke `IAiPaymentProofService` (`AiReceiptService` + `AiResponseParser.ParsePaymentProof`, schema `PaymentProofAiResult` `"1.0"`, keeping `ReceiptAiResult` `"2.0"` unchanged). Failures or disabled/unconfigured AI fall back gracefully to `ManualOnly`, `Unreadable`, `LowConfidence` (`< 0.75`), or `Failed` statuses with warnings surfaced to reviewers.
+
+All financial math lives exclusively in `ISplitBillCalculator.CalculateFifoAllocation` using `decimal(18,2)` (`MidpointRounding.AwayFromZero`); Razor and `wwwroot/js/member-balances.js` perform zero money calculations and query `POST /MemberBalances/PreviewAllocation` for live FIFO previews. Allocation strictly processes a member's outstanding bills in chronological FIFO order (`EffectiveDate`, `CreatedAt`, `TransactionId`, `ParticipantId`). Partially covered bills retain `ParticipantPaymentStatus.Partial` (`3`), store exact `TransactionParticipant.PaidAmount`, and transition their parent `BillTransaction` to `TransactionStatus.Partial`; underpayments create **no** synthetic secondary pending request (the member uploads a new proof later for the remaining balance). Once `PaidAmount > 0`, split editing is disabled to protect audit integrity, and single-transaction reopening refuses participants settled via consolidated allocations.
+
+`IMemberBalanceService` (`ConfirmRequestAsync`, `RejectRequestAsync`, `RecordCashPaymentAsync`) enforces strict server-side invariants inside SQLite transactions:
+- **Concurrency & idempotency:** Claims pending requests via optimistic `RowVersion` compare-and-increment before inserting allocations, preventing double confirmation and concurrent duplicate confirmation.
+- **Overpayment protection:** Amounts exceeding the scoped outstanding balance in that currency are blocked by default (`OverpaymentRequiresDecision`) and never silently absorbed or converted into synthetic credit. Explicit `OverpaymentHandling.CapToOutstanding` confirmation caps `ConfirmedAmount` at `TotalOutstandingBefore` and records `RequestedFinalAmount`, `OverpaymentExcessAmount`, and `OverpaymentDecision` for full auditability.
+- **Duplicate proof checks:** Re-uploading an identical SHA-256 hash while a pending request exists for that member is blocked (`DuplicatePendingProof`). Proofs matching an already-confirmed hash or duplicate AI transfer reference number are flagged (`IsDuplicateProofFlagged`) and require explicit reviewer acknowledgment (`AllowDuplicateConfirmation`). Confirmed edits differing from `AiExtractedAmount` mark `WasAmountManuallyAdjusted = true`.
+- **Mandatory rejection reason & notifications:** Rejection requires a non-empty bounded reason, keeps balances and `PaidAmount` untouched, preserves the rejected record in audit history, and creates localized in-app, Web Push, and SharePoint notifications where enabled.
+- **Additive schema:** `DatabaseSchemaUpdater.EnsureAsync` idempotently adds `TransactionParticipants.PaidAmount` (backfilling existing `Paid` participants), `ConsolidatedPaymentRequests`, `ConsolidatedPaymentAllocations`, and `UserNotifications.ConsolidatedPaymentRequestId` without dropping or recreating tables.

@@ -12,6 +12,28 @@ public static class AiResponseParser
 
     public static ReceiptAiResult Parse(string responseJson, AiApiMode mode)
     {
+        var content = ExtractContentJson(responseJson, mode);
+        var result = JsonSerializer.Deserialize<ReceiptAiResult>(content, SerializerOptions)
+                     ?? throw new AiServiceException("JSON hasil AI kosong.");
+
+        result.Items ??= [];
+        result.Warnings ??= [];
+        return result;
+    }
+
+    public static PaymentProofAiResult ParsePaymentProof(string responseJson, AiApiMode mode)
+    {
+        var content = ExtractContentJson(responseJson, mode);
+        var result = JsonSerializer.Deserialize<PaymentProofAiResult>(content, SerializerOptions)
+                     ?? throw new AiServiceException("JSON hasil AI kosong.");
+
+        result.Currency = string.IsNullOrWhiteSpace(result.Currency) ? "IDR" : result.Currency.Trim().ToUpperInvariant();
+        result.Warnings ??= [];
+        return result;
+    }
+
+    private static string ExtractContentJson(string responseJson, AiApiMode mode)
+    {
         using var document = JsonDocument.Parse(responseJson);
         var root = document.RootElement;
         string? content = null;
@@ -48,13 +70,7 @@ public static class AiResponseParser
         if (string.IsNullOrWhiteSpace(content))
             throw new AiServiceException("AI tidak mengembalikan konten yang dapat dibaca.");
 
-        content = StripCodeFence(content);
-        var result = JsonSerializer.Deserialize<ReceiptAiResult>(content, SerializerOptions)
-                     ?? throw new AiServiceException("JSON hasil AI kosong.");
-
-        result.Items ??= [];
-        result.Warnings ??= [];
-        return result;
+        return StripCodeFence(content);
     }
 
     private static string? ReadTextArray(JsonElement parts)

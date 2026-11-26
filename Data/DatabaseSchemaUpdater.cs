@@ -435,6 +435,96 @@ public static class DatabaseSchemaUpdater
                 await ExecuteAsync(db, "ALTER TABLE \"UserNotifications\" ADD COLUMN \"PaymentApprovalId\" INTEGER NULL;", cancellationToken);
             await ExecuteAsync(db, "CREATE INDEX IF NOT EXISTS \"IX_UserNotifications_PaymentApprovalId\" ON \"UserNotifications\" (\"PaymentApprovalId\");", cancellationToken);
 
+            if (!await HasColumnAsync(db, "TransactionParticipants", "PaidAmount", cancellationToken))
+            {
+                await ExecuteAsync(db, "ALTER TABLE \"TransactionParticipants\" ADD COLUMN \"PaidAmount\" TEXT NOT NULL DEFAULT '0';", cancellationToken);
+                await ExecuteAsync(db, "UPDATE \"TransactionParticipants\" SET \"PaidAmount\" = \"Amount\" WHERE \"PaymentStatus\" = 1;", cancellationToken);
+            }
+
+            await ExecuteAsync(db, """
+                CREATE TABLE IF NOT EXISTS "ConsolidatedPaymentRequests" (
+                    "Id" INTEGER NOT NULL CONSTRAINT "PK_ConsolidatedPaymentRequests" PRIMARY KEY AUTOINCREMENT,
+                    "MemberUserId" TEXT NOT NULL,
+                    "UploadedByUserId" TEXT NOT NULL,
+                    "PaymentType" INTEGER NOT NULL,
+                    "Status" INTEGER NOT NULL DEFAULT 0,
+                    "CurrencyCode" TEXT NOT NULL DEFAULT 'IDR',
+                    "PaymentDate" TEXT NOT NULL,
+                    "SubmittedAt" TEXT NOT NULL,
+                    "ProofFileName" TEXT NULL,
+                    "ProofOriginalFileName" TEXT NULL,
+                    "ProofContentType" TEXT NULL,
+                    "ProofSha256Hash" TEXT NULL,
+                    "IsDuplicateProofFlagged" INTEGER NOT NULL DEFAULT 0,
+                    "DuplicateOfRequestId" INTEGER NULL,
+                    "AiExtractionStatus" INTEGER NOT NULL DEFAULT 0,
+                    "AiExtractedAmount" TEXT NULL,
+                    "AiExtractedCurrency" TEXT NULL,
+                    "AiConfidence" TEXT NULL,
+                    "AiNeedsReview" INTEGER NOT NULL DEFAULT 0,
+                    "AiReferenceNumber" TEXT NULL,
+                    "AiWarningsJson" TEXT NULL,
+                    "AiRawResponseJson" TEXT NULL,
+                    "AiErrorMessage" TEXT NULL,
+                    "RequestedFinalAmount" TEXT NULL,
+                    "ConfirmedAmount" TEXT NULL,
+                    "OverpaymentExcessAmount" TEXT NOT NULL DEFAULT '0',
+                    "OverpaymentDecision" TEXT NULL,
+                    "WasAmountManuallyAdjusted" INTEGER NOT NULL DEFAULT 0,
+                    "ResolvedByUserId" TEXT NULL,
+                    "ResolvedAt" TEXT NULL,
+                    "Note" TEXT NULL,
+                    "RejectionReason" TEXT NULL,
+                    "ScopedToUploaderUserId" TEXT NULL,
+                    "RowVersion" INTEGER NOT NULL DEFAULT 1,
+                    CONSTRAINT "FK_ConsolidatedPaymentRequests_AspNetUsers_MemberUserId"
+                        FOREIGN KEY ("MemberUserId") REFERENCES "AspNetUsers" ("Id") ON DELETE RESTRICT,
+                    CONSTRAINT "FK_ConsolidatedPaymentRequests_AspNetUsers_UploadedByUserId"
+                        FOREIGN KEY ("UploadedByUserId") REFERENCES "AspNetUsers" ("Id") ON DELETE RESTRICT,
+                    CONSTRAINT "FK_ConsolidatedPaymentRequests_AspNetUsers_ResolvedByUserId"
+                        FOREIGN KEY ("ResolvedByUserId") REFERENCES "AspNetUsers" ("Id") ON DELETE SET NULL
+                );
+                CREATE INDEX IF NOT EXISTS "IX_ConsolidatedPaymentRequests_MemberUserId_Status"
+                    ON "ConsolidatedPaymentRequests" ("MemberUserId", "Status");
+                CREATE INDEX IF NOT EXISTS "IX_ConsolidatedPaymentRequests_Status"
+                    ON "ConsolidatedPaymentRequests" ("Status");
+                CREATE INDEX IF NOT EXISTS "IX_ConsolidatedPaymentRequests_ProofSha256Hash"
+                    ON "ConsolidatedPaymentRequests" ("ProofSha256Hash");
+                CREATE INDEX IF NOT EXISTS "IX_ConsolidatedPaymentRequests_AiReferenceNumber"
+                    ON "ConsolidatedPaymentRequests" ("AiReferenceNumber");
+                CREATE TABLE IF NOT EXISTS "ConsolidatedPaymentAllocations" (
+                    "Id" INTEGER NOT NULL CONSTRAINT "PK_ConsolidatedPaymentAllocations" PRIMARY KEY AUTOINCREMENT,
+                    "ConsolidatedPaymentRequestId" INTEGER NOT NULL,
+                    "ParticipantId" INTEGER NOT NULL,
+                    "TransactionId" INTEGER NOT NULL,
+                    "AllocationOrder" INTEGER NOT NULL,
+                    "AllocatedAmount" TEXT NOT NULL,
+                    "ParticipantAmountBefore" TEXT NOT NULL,
+                    "PaidAmountBefore" TEXT NOT NULL,
+                    "PaidAmountAfter" TEXT NOT NULL,
+                    "RemainingAmountAfter" TEXT NOT NULL,
+                    "StatusBefore" INTEGER NOT NULL,
+                    "StatusAfter" INTEGER NOT NULL,
+                    "CreatedAt" TEXT NOT NULL,
+                    CONSTRAINT "FK_ConsolidatedPaymentAllocations_ConsolidatedPaymentRequests_ConsolidatedPaymentRequestId"
+                        FOREIGN KEY ("ConsolidatedPaymentRequestId") REFERENCES "ConsolidatedPaymentRequests" ("Id") ON DELETE CASCADE,
+                    CONSTRAINT "FK_ConsolidatedPaymentAllocations_TransactionParticipants_ParticipantId"
+                        FOREIGN KEY ("ParticipantId") REFERENCES "TransactionParticipants" ("Id") ON DELETE CASCADE,
+                    CONSTRAINT "FK_ConsolidatedPaymentAllocations_Transactions_TransactionId"
+                        FOREIGN KEY ("TransactionId") REFERENCES "Transactions" ("Id") ON DELETE CASCADE
+                );
+                CREATE INDEX IF NOT EXISTS "IX_ConsolidatedPaymentAllocations_ConsolidatedPaymentRequestId_AllocationOrder"
+                    ON "ConsolidatedPaymentAllocations" ("ConsolidatedPaymentRequestId", "AllocationOrder");
+                CREATE INDEX IF NOT EXISTS "IX_ConsolidatedPaymentAllocations_ParticipantId"
+                    ON "ConsolidatedPaymentAllocations" ("ParticipantId");
+                CREATE INDEX IF NOT EXISTS "IX_ConsolidatedPaymentAllocations_TransactionId"
+                    ON "ConsolidatedPaymentAllocations" ("TransactionId");
+                """, cancellationToken);
+
+            if (!await HasColumnAsync(db, "UserNotifications", "ConsolidatedPaymentRequestId", cancellationToken))
+                await ExecuteAsync(db, "ALTER TABLE \"UserNotifications\" ADD COLUMN \"ConsolidatedPaymentRequestId\" INTEGER NULL;", cancellationToken);
+            await ExecuteAsync(db, "CREATE INDEX IF NOT EXISTS \"IX_UserNotifications_ConsolidatedPaymentRequestId\" ON \"UserNotifications\" (\"ConsolidatedPaymentRequestId\");", cancellationToken);
+
             await ExecuteAsync(db, """
                 CREATE TABLE IF NOT EXISTS "WebPushConfigurations" (
                     "Id" INTEGER NOT NULL CONSTRAINT "PK_WebPushConfigurations" PRIMARY KEY,

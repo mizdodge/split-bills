@@ -41,6 +41,41 @@ public sealed record ParticipantBillBreakdown(
     decimal AdjustmentTotal,
     decimal FinalAmount);
 
+public sealed record FifoBillInput(
+    long ParticipantId,
+    long TransactionId,
+    string TransactionNumber,
+    string MerchantName,
+    DateOnly EffectiveDate,
+    DateTimeOffset CreatedAt,
+    decimal OriginalAmount,
+    decimal AlreadyPaidAmount,
+    ParticipantPaymentStatus CurrentStatus);
+
+public sealed record FifoAllocationItem(
+    long ParticipantId,
+    long TransactionId,
+    string TransactionNumber,
+    string MerchantName,
+    DateOnly EffectiveDate,
+    decimal OriginalAmount,
+    decimal PaidBefore,
+    decimal RemainingBefore,
+    decimal AllocatedAmount,
+    decimal PaidAfter,
+    decimal RemainingAfter,
+    ParticipantPaymentStatus StatusBefore,
+    ParticipantPaymentStatus StatusAfter);
+
+public sealed record FifoAllocationPlan(
+    decimal PaymentAmount,
+    decimal TotalOutstandingBefore,
+    decimal TotalAllocated,
+    decimal RemainingOutstandingAfter,
+    decimal ExcessAmount,
+    bool IsOverpayment,
+    IReadOnlyList<FifoAllocationItem> Items);
+
 public interface ISplitBillCalculator
 {
     decimal CalculateReceiptTotal(decimal subtotal, IReadOnlyList<TransactionCharge> charges);
@@ -56,6 +91,7 @@ public interface ISplitBillCalculator
         IReadOnlyList<TransactionItem> items,
         IReadOnlyList<ItemGroupAssignment> assignments);
     IReadOnlyList<ParticipantBillBreakdown> BuildParticipantBreakdowns(BillTransaction transaction);
+    FifoAllocationPlan CalculateFifoAllocation(decimal paymentAmount, IReadOnlyList<FifoBillInput> outstandingBills);
 }
 
 public sealed class SplitBillCalculator : ISplitBillCalculator
@@ -316,6 +352,78 @@ public sealed class SplitBillCalculator : ISplitBillCalculator
         }
 
         return new SplitCalculation(ApplyAdjustment(grandTotal, names, baseAmounts), itemResults);
+    }
+
+    public FifoAllocationPlan CalculateFifoAllocation(decimal paymentAmount, IReadOnlyList<FifoBillInput> outstandingBills)
+    {
+        ArgumentNullException.ThrowIfNull(outstandingBills);
+        var roundedPayment = Math.Round(paymentAmount, 2, MidpointRounding.AwayFromZero);
+        if (roundedPayment <= 0m)
+            throw new ArgumentOutOfRangeException(nameof(paymentAmount), "Payment amount must be greater than zero.");
+
+        var normalized = outstandingBills
+            .Select(bill =>
+            {
+                var original = Math.Max(0m, Math.Round(bill.OriginalAmount, 2, MidpointRounding.AwayFromZero));
+                var paidBefore = bill.CurrentStatus == ParticipantPaymentStatus.Paid
+                    ? original
+                    : Math.Clamp(Math.Round(bill.AlreadyPaidAmount, 2, MidpointRounding.AwayFromZero), 0m, original);
+                var remainingBefore = Math.Max(0m, Math.Round(original - paidBefore, 2, MidpointRounding.AwayFromZero));
+                return (bill, original, paidBefore, remainingBefore);
+            })
+            .Where(x => x.remainingBefore > 0m)
+            .OrderBy(x => x.bill.EffectiveDate)
+            .ThenBy(x => x.bill.CreatedAt)
+            .ThenBy(x => x.bill.TransactionId)
+            .ThenBy(x => x.bill.ParticipantId)
+            .ToList();
+
+        var totalOutstandingBefore = Math.Round(normalized.Sum(x => x.remainingBefore), 2, MidpointRounding.AwayFromZero);
+        var remainingPayment = roundedPayment;
+        var items = new List<FifoAllocationItem>(normalized.Count);
+
+        foreach (var entry in normalized)
+        {
+            var allocated = remainingPayment > 0m
+                ? Math.Round(Math.Min(remainingPayment, entry.remainingBefore), 2, MidpointRounding.AwayFromZero)
+                : 0m;
+            remainingPayment = Math.Max(0m, Math.Round(remainingPayment - allocated, 2, MidpointRounding.AwayFromZero));
+            var paidAfter = Math.Round(entry.paidBefore + allocated, 2, MidpointRounding.AwayFromZero);
+            var remainingAfter = Math.Max(0m, Math.Round(entry.original - paidAfter, 2, MidpointRounding.AwayFromZero));
+            var statusAfter = allocated == 0m
+                ? entry.bill.CurrentStatus
+                : remainingAfter == 0m
+                    ? ParticipantPaymentStatus.Paid
+                    : ParticipantPaymentStatus.Partial;
+
+            items.Add(new FifoAllocationItem(
+                entry.bill.ParticipantId,
+                entry.bill.TransactionId,
+                entry.bill.TransactionNumber,
+                entry.bill.MerchantName,
+                entry.bill.EffectiveDate,
+                entry.original,
+                entry.paidBefore,
+                entry.remainingBefore,
+                allocated,
+                paidAfter,
+                remainingAfter,
+                entry.bill.CurrentStatus,
+                statusAfter));
+        }
+
+        var totalAllocated = Math.Round(items.Sum(x => x.AllocatedAmount), 2, MidpointRounding.AwayFromZero);
+        var remainingOutstandingAfter = Math.Max(0m, Math.Round(totalOutstandingBefore - totalAllocated, 2, MidpointRounding.AwayFromZero));
+        var excessAmount = Math.Max(0m, Math.Round(roundedPayment - totalAllocated, 2, MidpointRounding.AwayFromZero));
+
+        return new FifoAllocationPlan(
+            roundedPayment,
+            totalOutstandingBefore,
+            totalAllocated,
+            remainingOutstandingAfter,
+            excessAmount,
+            excessAmount > 0m,
+            items);
     }
 
     private static IReadOnlyList<ParticipantShare> ApplyAdjustment(decimal grandTotal, IReadOnlyList<string> names, decimal[] baseAmounts)

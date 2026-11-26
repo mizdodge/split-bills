@@ -15,7 +15,8 @@ namespace Splitbill.Controllers;
 public sealed class MyBillsController(ApplicationDbContext db, UserManager<ApplicationUser> userManager,
     IPaymentWorkflowService paymentWorkflowService, IPaymentProofStorageService proofStorage,
     IStringLocalizer<SharedResource> localizer, ISplitBillCalculator calculator,
-    IWebHostEnvironment environment, ITransactionShareExportService? shareExportService = null) : Controller
+    IWebHostEnvironment environment, ITransactionShareExportService? shareExportService = null,
+    IMemberBalanceService? memberBalanceService = null) : Controller
 {
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
@@ -28,12 +29,23 @@ public sealed class MyBillsController(ApplicationDbContext db, UserManager<Appli
             .Include(x => x.ItemAllocations).ThenInclude(x => x.Item)
             .Include(x => x.PaymentApprovals)
             .ToListAsync(cancellationToken);
+        var consolidated = await BalanceService().GetMemberConsolidatedRequestsAsync(userId, cancellationToken);
+        var outstandingCurrencies = participants
+            .Where(x => x.RemainingAmount > 0m)
+            .Select(x => string.IsNullOrWhiteSpace(x.Transaction?.CurrencyCode) ? "IDR" : x.Transaction!.CurrencyCode.Trim().ToUpperInvariant())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(x => x == "IDR" ? 0 : 1)
+            .ThenBy(x => x, StringComparer.OrdinalIgnoreCase)
+            .ToList();
         return View(new MyBillsViewModel
         {
-            UnpaidAmount = participants.Where(x => x.PaymentStatus == ParticipantPaymentStatus.Unpaid).Sum(x => x.Amount),
-            AwaitingAmount = participants.Where(x => x.PaymentStatus == ParticipantPaymentStatus.AwaitingConfirmation).Sum(x => x.Amount),
-            PaidAmount = participants.Where(x => x.PaymentStatus == ParticipantPaymentStatus.Paid).Sum(x => x.Amount),
-            Bills = this.Paginate(participants.OrderByDescending(x => x.Transaction?.TransactionDate ?? DateOnly.FromDateTime(x.Transaction?.UploadDate.LocalDateTime ?? DateTime.MinValue)).ThenByDescending(x => x.Id).Select(ToRow))
+            UnpaidAmount = participants.Where(x => x.PaymentStatus is ParticipantPaymentStatus.Unpaid or ParticipantPaymentStatus.Partial).Sum(x => x.RemainingAmount),
+            AwaitingAmount = participants.Where(x => x.PaymentStatus == ParticipantPaymentStatus.AwaitingConfirmation).Sum(x => x.RemainingAmount),
+            PaidAmount = participants.Sum(x => x.EffectivePaidAmount),
+            ActiveOutstandingCount = participants.Count(x => x.RemainingAmount > 0m),
+            AvailableOutstandingCurrencies = outstandingCurrencies,
+            Bills = this.Paginate(participants.OrderByDescending(x => x.Transaction?.TransactionDate ?? DateOnly.FromDateTime(x.Transaction?.UploadDate.LocalDateTime ?? DateTime.MinValue)).ThenByDescending(x => x.Id).Select(ToRow)),
+            ConsolidatedRequests = this.Paginate(consolidated, "consolidatedPage")
         });
     }
 
@@ -49,6 +61,7 @@ public sealed class MyBillsController(ApplicationDbContext db, UserManager<Appli
             .Include(x => x.Transaction).ThenInclude(x => x!.Participants).ThenInclude(x => x.ItemAllocations).ThenInclude(x => x.Item)
             .Include(x => x.ItemAllocations).ThenInclude(x => x.Item)
             .Include(x => x.PaymentApprovals)
+            .Include(x => x.ConsolidatedAllocations).ThenInclude(x => x.ConsolidatedPaymentRequest)
             .SingleOrDefaultAsync(cancellationToken);
         if (participant is null || participant.Transaction is null || participant.Transaction.Status == TransactionStatus.Draft) return NotFound();
         var breakdown = calculator.BuildParticipantBreakdowns(participant.Transaction)
@@ -142,6 +155,54 @@ public sealed class MyBillsController(ApplicationDbContext db, UserManager<Appli
         return PhysicalFile(path, approval.ProofContentType ?? "application/octet-stream", enableRangeProcessing: true);
     }
 
+    [HttpPost, ValidateAntiForgeryToken]
+    [RequestSizeLimit(11 * 1024 * 1024)]
+    public async Task<IActionResult> SubmitConsolidatedPayment(ConsolidatedPaymentUploadViewModel model, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid || model.ProofImage is null)
+        {
+            TempData["Error"] = localizer["InvalidPaymentProof"].Value;
+            return RedirectToAction(nameof(Index));
+        }
+
+        StoredPaymentProof? stored = null;
+        try { stored = await proofStorage.StoreAsync(model.ProofImage, cancellationToken); }
+        catch (PaymentProofException ex)
+        {
+            TempData["Error"] = localizer[ex.MessageKey].Value;
+            return RedirectToAction(nameof(Index));
+        }
+
+        var result = await BalanceService().SubmitConsolidatedProofAsync(
+            userManager.GetUserId(User)!, stored, model.CurrencyCode, model.Note, cancellationToken);
+        if (!result.Succeeded) proofStorage.Delete(stored.FileName);
+        TempData[result.Succeeded ? "Success" : "Error"] = result.MessageKey is { } key ? localizer[key].Value : result.Message;
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ConsolidatedProof(long id, CancellationToken cancellationToken)
+    {
+        var userId = userManager.GetUserId(User)!;
+        var request = await BalanceService().GetAuthorizedProofRequestAsync(
+            id, userId, isAdmin: false, memberSelfOnly: true, cancellationToken);
+        if (request is null || string.IsNullOrWhiteSpace(request.ProofFileName)) return NotFound();
+
+        var path = proofStorage.GetPath(request.ProofFileName);
+        if (!System.IO.File.Exists(path)) return NotFound();
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        Response.Headers["Cache-Control"] = "no-store";
+        var contentType = request.ProofContentType?.ToLowerInvariant() switch
+        {
+            "image/jpeg" or "image/png" or "image/webp" => request.ProofContentType.ToLowerInvariant(),
+            _ => "application/octet-stream"
+        };
+        return PhysicalFile(path, contentType, enableRangeProcessing: true);
+    }
+
+    private IMemberBalanceService BalanceService() =>
+        memberBalanceService ?? new MemberBalanceService(db, calculator, proofStorage);
+
     private static MyBillRowViewModel ToRow(TransactionParticipant participant) => new()
     {
         ParticipantId = participant.Id,
@@ -150,6 +211,8 @@ public sealed class MyBillsController(ApplicationDbContext db, UserManager<Appli
         MerchantName = participant.Transaction?.MerchantName ?? string.Empty,
         TransactionDate = participant.Transaction?.TransactionDate,
         Amount = participant.Amount,
+        PaidAmount = participant.EffectivePaidAmount,
+        RemainingAmount = participant.RemainingAmount,
         CurrencyCode = participant.Transaction?.CurrencyCode ?? "IDR",
         PaymentStatus = participant.PaymentStatus,
         MenuDetail = ParticipantMenuFormatter.Format(participant, participant.Transaction?.SplitMethod ?? SplitMethod.Equal),
@@ -175,6 +238,8 @@ public sealed class MyBillsController(ApplicationDbContext db, UserManager<Appli
             MerchantName = transaction.MerchantName,
             TransactionDate = transaction.TransactionDate,
             Amount = breakdown.FinalAmount,
+            PaidAmount = participant.EffectivePaidAmount,
+            RemainingAmount = participant.RemainingAmount,
             CurrencyCode = transaction.CurrencyCode,
             ReportingCurrencyCode = transaction.ReportingCurrencyCode,
             ExchangeRateToReporting = transaction.ExchangeRateToReporting,
@@ -209,7 +274,22 @@ public sealed class MyBillsController(ApplicationDbContext db, UserManager<Appli
             {
                 ApprovalId = x.Id, Status = x.Status, RequestedAt = x.RequestedAt, ResolvedAt = x.ResolvedAt,
                 Note = x.Note, ProofOriginalFileName = x.ProofOriginalFileName, HasProof = !string.IsNullOrWhiteSpace(x.ProofFileName)
-            }).ToList()
+            }).ToList(),
+            ConsolidatedAllocations = participant.ConsolidatedAllocations
+                .OrderByDescending(x => x.CreatedAt)
+                .ThenByDescending(x => x.Id)
+                .Select(x => new ConsolidatedAllocationDetailItem(
+                    x.ParticipantId,
+                    x.TransactionId,
+                    transaction.TransactionNumber,
+                    transaction.MerchantName,
+                    transaction.TransactionDate ?? DateOnly.FromDateTime(transaction.UploadDate.LocalDateTime),
+                    x.AllocationOrder,
+                    x.AllocatedAmount,
+                    x.RemainingAmountAfter,
+                    x.StatusBefore,
+                    x.StatusAfter))
+                .ToList()
         };
     }
 

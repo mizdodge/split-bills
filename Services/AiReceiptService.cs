@@ -17,12 +17,19 @@ public interface IAiReceiptService
     Task TestConnectionAsync(AiConfiguration configuration, CancellationToken cancellationToken = default);
 }
 
+public interface IAiPaymentProofService
+{
+    Task<(PaymentProofAiResult Result, string RawResponse)> AnalyzePaymentProofAsync(
+        ReceiptImageInput image,
+        CancellationToken cancellationToken = default);
+}
+
 public sealed record ReceiptImageInput(Stream Stream, string ContentType);
 
 public sealed class AiReceiptService(
     ApplicationDbContext db,
     IHttpClientFactory httpClientFactory,
-    IDataProtectionProvider dataProtectionProvider) : IAiReceiptService
+    IDataProtectionProvider dataProtectionProvider) : IAiReceiptService, IAiPaymentProofService
 {
     private const string SystemPrompt = """
         You extract structured data from receipts. Return only data matching the supplied JSON schema.
@@ -38,6 +45,17 @@ public sealed class AiReceiptService(
         Set needsReview to true and add a short Indonesian warning when a value is uncertain or totals do not match.
         """;
 
+    private const string PaymentProofSystemPrompt = """
+        You extract structured payment-transfer information from a single payment proof image (bank transfer, QRIS, e-wallet, or receipt screenshot).
+        Return only JSON matching the supplied schema.
+        Identify the primary transferred/paid nominal amount (exclude separate admin/transfer fees unless bundled as the total payment only when no transfer nominal exists, and never return account balance).
+        Monetary values must be plain positive numbers without separators or currency symbols (for example Rp 45.000 -> 45000).
+        Set currency to the 3-letter ISO 4217 code visible on the proof, defaulting to IDR when clearly Indonesian or unspecified.
+        Extract transferDate as YYYY-MM-DD if clearly legible, otherwise null.
+        Extract referenceNumber, senderName, and recipientName if clearly legible, otherwise null.
+        Set amount to null, confidence low (< 0.5), needsReview to true, and add a clear warning if the image is blurry, cropped, not a payment proof, or the amount is ambiguous or unreadable.
+        """;
+
     private readonly IDataProtector _protector = dataProtectionProvider.CreateProtector(AiApiKeyProtection.Purpose);
 
     public async Task<(ReceiptAiResult Result, string RawResponse)> AnalyzeAsync(
@@ -48,6 +66,43 @@ public sealed class AiReceiptService(
         var settings = await db.AiConfigurations.AsNoTracking().SingleOrDefaultAsync(x => x.IsActive, cancellationToken)
                        ?? throw new AiServiceException("Konfigurasi AI belum diatur oleh Admin.");
 
+        var dataUrls = await ToDataUrlsAsync(images, cancellationToken);
+        var raw = await SendPayloadAsync(settings, BuildRequestBody(settings, dataUrls), cancellationToken);
+        var result = AiResponseParser.Parse(raw, settings.ApiMode);
+        ValidateAndNormalize(result);
+        return (result, raw);
+    }
+
+    public async Task<(PaymentProofAiResult Result, string RawResponse)> AnalyzePaymentProofAsync(
+        ReceiptImageInput image,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        var settings = await db.AiConfigurations.AsNoTracking().SingleOrDefaultAsync(x => x.IsActive, cancellationToken)
+                       ?? throw new AiServiceException("Konfigurasi AI belum diatur oleh Admin.");
+
+        var dataUrls = await ToDataUrlsAsync([image], cancellationToken);
+        var payload = BuildVisionRequestBody(
+            settings,
+            PaymentProofSystemPrompt,
+            "Extract the transferred amount, currency, transfer date, reference number, sender, and recipient from this payment proof image.",
+            dataUrls,
+            "payment_proof",
+            BuildPaymentProofSchema());
+        var raw = await SendPayloadAsync(settings, payload, cancellationToken);
+        var result = AiResponseParser.ParsePaymentProof(raw, settings.ApiMode);
+        ValidateAndNormalizePaymentProof(result);
+        return (result, raw);
+    }
+
+    public async Task TestConnectionAsync(AiConfiguration settings, CancellationToken cancellationToken = default)
+    {
+        var raw = await SendPayloadAsync(settings, BuildRequestBody(settings, []), cancellationToken);
+        _ = AiResponseParser.Parse(raw, settings.ApiMode);
+    }
+
+    private static async Task<List<string>> ToDataUrlsAsync(IReadOnlyList<ReceiptImageInput> images, CancellationToken cancellationToken)
+    {
         var dataUrls = new List<string>(images.Count);
         foreach (var image in images)
         {
@@ -55,25 +110,16 @@ public sealed class AiReceiptService(
             await image.Stream.CopyToAsync(buffer, cancellationToken);
             dataUrls.Add($"data:{image.ContentType};base64,{Convert.ToBase64String(buffer.ToArray())}");
         }
-        var raw = await SendAsync(settings, dataUrls, cancellationToken);
-        var result = AiResponseParser.Parse(raw, settings.ApiMode);
-        ValidateAndNormalize(result);
-        return (result, raw);
+        return dataUrls;
     }
 
-    public async Task TestConnectionAsync(AiConfiguration settings, CancellationToken cancellationToken = default)
-    {
-        var raw = await SendAsync(settings, [], cancellationToken);
-        _ = AiResponseParser.Parse(raw, settings.ApiMode);
-    }
-
-    private async Task<string> SendAsync(AiConfiguration settings, IReadOnlyList<string> imageDataUrls, CancellationToken cancellationToken)
+    private async Task<string> SendPayloadAsync(AiConfiguration settings, JsonObject payload, CancellationToken cancellationToken)
     {
         var requestUri = BuildRequestUri(settings);
         using var request = new HttpRequestMessage(HttpMethod.Post, requestUri);
         ApplyAuthentication(request, settings);
         request.Content = new StringContent(
-            BuildRequestBody(settings, imageDataUrls).ToJsonString(),
+            payload.ToJsonString(),
             Encoding.UTF8,
             "application/json");
 
@@ -130,8 +176,17 @@ public sealed class AiReceiptService(
         var userText = imageDataUrls.Count == 0
             ? "Return a valid empty receipt object for a connection test."
             : $"These {imageDataUrls.Count} ordered images are pages or sections of one receipt. Extract every visible line item and the final receipt totals once; do not duplicate overlapping lines.";
-        var schema = BuildReceiptSchema();
+        return BuildVisionRequestBody(settings, SystemPrompt, userText, imageDataUrls, "receipt", BuildReceiptSchema());
+    }
 
+    internal static JsonObject BuildVisionRequestBody(
+        AiConfiguration settings,
+        string systemPrompt,
+        string userText,
+        IReadOnlyList<string> imageDataUrls,
+        string schemaName,
+        JsonObject schema)
+    {
         if (settings.ApiMode == AiApiMode.ChatCompletions)
         {
             var content = new JsonArray { new JsonObject { ["type"] = "text", ["text"] = userText } };
@@ -149,13 +204,13 @@ public sealed class AiReceiptService(
                 ["model"] = settings.Provider == AiProvider.AzureOpenAi ? settings.DeploymentName : settings.Model,
                 ["messages"] = new JsonArray
                 {
-                    new JsonObject { ["role"] = "system", ["content"] = SystemPrompt },
+                    new JsonObject { ["role"] = "system", ["content"] = systemPrompt },
                     new JsonObject { ["role"] = "user", ["content"] = content }
                 },
                 ["response_format"] = new JsonObject
                 {
                     ["type"] = "json_schema",
-                    ["json_schema"] = new JsonObject { ["name"] = "receipt", ["strict"] = true, ["schema"] = schema.DeepClone() }
+                    ["json_schema"] = new JsonObject { ["name"] = schemaName, ["strict"] = true, ["schema"] = schema.DeepClone() }
                 }
             };
         }
@@ -167,16 +222,72 @@ public sealed class AiReceiptService(
         return new JsonObject
         {
             ["model"] = settings.Provider == AiProvider.AzureOpenAi ? settings.DeploymentName : settings.Model,
-            ["instructions"] = SystemPrompt,
+            ["instructions"] = systemPrompt,
             ["input"] = new JsonArray { new JsonObject { ["role"] = "user", ["content"] = inputContent } },
             ["text"] = new JsonObject
             {
                 ["format"] = new JsonObject
                 {
-                    ["type"] = "json_schema", ["name"] = "receipt", ["strict"] = true, ["schema"] = schema.DeepClone()
+                    ["type"] = "json_schema", ["name"] = schemaName, ["strict"] = true, ["schema"] = schema.DeepClone()
                 }
             }
         };
+    }
+
+    private static JsonObject BuildPaymentProofSchema()
+    {
+        var nullableString = new JsonArray("string", "null");
+        return new JsonObject
+        {
+            ["type"] = "object",
+            ["additionalProperties"] = false,
+            ["required"] = new JsonArray("schemaVersion", "amount", "currency", "transferDate", "referenceNumber", "senderName", "recipientName", "confidence", "needsReview", "warnings"),
+            ["properties"] = new JsonObject
+            {
+                ["schemaVersion"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("1.0") },
+                ["amount"] = new JsonObject { ["type"] = new JsonArray("number", "null") },
+                ["currency"] = new JsonObject { ["type"] = "string" },
+                ["transferDate"] = new JsonObject { ["type"] = nullableString.DeepClone(), ["description"] = "ISO date YYYY-MM-DD" },
+                ["referenceNumber"] = new JsonObject { ["type"] = nullableString.DeepClone() },
+                ["senderName"] = new JsonObject { ["type"] = nullableString.DeepClone() },
+                ["recipientName"] = new JsonObject { ["type"] = nullableString.DeepClone() },
+                ["confidence"] = new JsonObject { ["type"] = "number" },
+                ["needsReview"] = new JsonObject { ["type"] = "boolean" },
+                ["warnings"] = new JsonObject { ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" } }
+            }
+        };
+    }
+
+    private static void ValidateAndNormalizePaymentProof(PaymentProofAiResult result)
+    {
+        result.Confidence = Math.Round(Math.Clamp(result.Confidence, 0m, 1m), 2, MidpointRounding.AwayFromZero);
+        result.Currency = string.IsNullOrWhiteSpace(result.Currency) ? "IDR" : result.Currency.Trim().ToUpperInvariant();
+        if (result.Currency.Length > 10) result.Currency = result.Currency[..10];
+        result.ReferenceNumber = TrimBounded(result.ReferenceNumber, 150);
+        result.SenderName = TrimBounded(result.SenderName, 120);
+        result.RecipientName = TrimBounded(result.RecipientName, 120);
+        result.Warnings = result.Warnings.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct().ToList();
+
+        if (result.Amount is null or <= 0m)
+        {
+            result.Amount = null;
+            result.NeedsReview = true;
+            if (result.Warnings.Count == 0)
+                result.Warnings.Add("Nominal transfer tidak terbaca dari bukti pembayaran.");
+        }
+        else
+        {
+            result.Amount = Math.Round(result.Amount.Value, 2, MidpointRounding.AwayFromZero);
+            if (result.Confidence < 0.75m)
+                result.NeedsReview = true;
+        }
+    }
+
+    private static string? TrimBounded(string? value, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var trimmed = value.Trim();
+        return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength];
     }
 
     private static JsonObject BuildReceiptSchema()

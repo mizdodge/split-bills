@@ -1,6 +1,6 @@
 @model PaymentApprovalListViewModel
 @{ ViewData["Title"] = L["Approvals"]; }
-<div class="page-heading"><div><span class="eyebrow">@L["Approvals"]</span><h1>@L["AwaitingConfirmation"]</h1><p>@L["CheckPaymentClaims"]</p></div></div>
+<div class="page-heading"><div><span class="eyebrow">@L["Approvals"]</span><h1>@L["AwaitingConfirmation"]</h1><p>@L["CheckPaymentClaims"]</p></div><a class="btn btn-soft" asp-controller="MemberBalances" asp-action="Index">@L["MemberBalances"]</a></div>
 <section class="content-card">
     @if (Model.Approvals.Count == 0) { <div class="empty-inline"><span>✓</span><strong>@L["NoApprovals"]</strong><p>@L["NewRequestsAppear"]</p></div> }
     else { <div class="table-responsive"><table class="app-table"><thead><tr><th>@L["Participant"]</th><th>@L["Transactions"]</th><th>@L["Amount"]</th><th>@L["Submitted"]</th><th>@L["PaymentProof"]</th><th>@L["Details"]</th></tr></thead><tbody>

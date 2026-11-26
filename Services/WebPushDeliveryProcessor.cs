@@ -24,6 +24,7 @@ public sealed class WebPushDeliveryProcessor(
             .Include(x => x.WebPushSubscription).ThenInclude(x => x!.User)
             .Include(x => x.UserNotification).ThenInclude(x => x!.Participant).ThenInclude(x => x!.Transaction)
             .Include(x => x.UserNotification).ThenInclude(x => x!.PaymentApproval)
+            .Include(x => x.UserNotification).ThenInclude(x => x!.ConsolidatedPaymentRequest).ThenInclude(x => x!.MemberUser)
             .Where(x => x.Status == WebPushDeliveryStatus.Pending || x.Status == WebPushDeliveryStatus.Processing)
             .OrderBy(x => x.Id)
             .Take(Math.Max(maximum * 3, maximum))
@@ -55,7 +56,7 @@ public sealed class WebPushDeliveryProcessor(
         var notification = delivery.UserNotification;
         if (subscription is null || notification is null ||
             subscription.DisabledAt is not null || subscription.ExpiresAt <= now || subscription.User?.BrowserNotificationsEnabled == false ||
-            notification.Type is not (NotificationType.PaymentSubmitted or NotificationType.PushTest))
+            notification.Type is not (NotificationType.PaymentSubmitted or NotificationType.ConsolidatedPaymentSubmitted or NotificationType.PushTest))
         {
             delivery.Status = WebPushDeliveryStatus.Cancelled;
             delivery.LockedUntil = null;
@@ -154,6 +155,28 @@ public sealed class WebPushDeliveryProcessor(
                 body = isEnglish ? "Browser push is connected on this device." : "Browser push terhubung di perangkat ini.",
                 url = "/Notifications",
                 tag = "splitbill-push-test"
+            });
+        }
+
+        if (notification.Type == NotificationType.ConsolidatedPaymentSubmitted)
+        {
+            var req = notification.ConsolidatedPaymentRequest;
+            var memberName = !string.IsNullOrWhiteSpace(req?.MemberUser?.DisplayName)
+                ? req.MemberUser!.DisplayName
+                : req?.MemberUser?.UserName ?? (isEnglish ? "A member" : "Member");
+            var reqAmount = req?.AiExtractedAmount ?? req?.RequestedFinalAmount ?? 0m;
+            var reqAmountText = reqAmount > 0m
+                ? $"Rp {reqAmount.ToString("N0", CultureInfo.GetCultureInfo("id-ID"))}"
+                : (isEnglish ? "manual review required" : "perlu input manual");
+            var reqId = notification.ConsolidatedPaymentRequestId ?? req?.Id;
+            return JsonSerializer.Serialize(new
+            {
+                title = isEnglish ? "New consolidated payment proof" : "Bukti pembayaran konsolidasi baru",
+                body = isEnglish
+                    ? $"{memberName} uploaded a payment proof ({reqAmountText})."
+                    : $"{memberName} mengunggah bukti pembayaran ({reqAmountText}).",
+                url = reqId.HasValue ? $"/MemberBalances?focusRequest={reqId.Value}" : "/MemberBalances",
+                tag = reqId.HasValue ? $"consolidated-submitted-{reqId.Value}" : "consolidated-submitted"
             });
         }
 

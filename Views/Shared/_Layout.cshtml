@@ -37,7 +37,11 @@
         operations.Add(("Transactions", "Index", "Transactions", "transactions"));
     }
     operations.Add(("Reports", "Index", "Report", "report"));
-    if (canManage) { operations.Add(("Payments", "Approvals", "Approvals", "approvals")); }
+    if (canManage)
+    {
+        operations.Add(("MemberBalances", "Index", "MemberBalances", "balances"));
+        operations.Add(("Payments", "Approvals", "Approvals", "approvals"));
+    }
     var personal = new[] { ("MyBills", "Index", "MyBills", "bills"), ("Notifications", "Index", "Notifications", "notifications") };
     var administration = new[] {
         ("AdminSettings", "Index", "AISettings", "settings"), ("AdminCurrency", "Index", "CurrencySettings", "currency"),
@@ -109,7 +113,7 @@
                 @if (canManage)
                 {
                     <div class="bottom-more-label">@L["Operations"]</div>
-                    @foreach (var item in operations.Where(item => item.Controller is "Reports" or "Payments"))
+                    @foreach (var item in operations.Where(item => item.Controller is "Reports" or "MemberBalances" or "Payments"))
                     {
                         <a asp-controller="@item.Controller" asp-action="@item.Action" class="@(IsActive(item.Controller, item.Action) ? "active" : "")" aria-current="@(IsActive(item.Controller, item.Action) ? "page" : null)"><span class="nav-icon" aria-hidden="true"><partial name="_NavIcon" model="item.Icon" /></span><span>@L[item.Label]</span></a>
                     }

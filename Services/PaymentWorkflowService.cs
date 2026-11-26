@@ -35,7 +35,7 @@ public sealed class PaymentWorkflowService(
             return Failure("Tagihan tidak ditemukan.", "BillNotFound");
         if (participant.Transaction?.Status == TransactionStatus.Draft)
             return Failure("Pembagian sedang diedit. Tunggu sampai pembagian disimpan kembali.", "SplitPendingReview");
-        if (participant.PaymentStatus != ParticipantPaymentStatus.Unpaid)
+        if (participant.PaymentStatus is not (ParticipantPaymentStatus.Unpaid or ParticipantPaymentStatus.Partial))
             return Failure("Tagihan ini tidak sedang menunggu pembayaran.", "PaymentNotWaiting");
         if (requireProof && proof is null)
             return Failure("Bukti pembayaran wajib diunggah.", "InvalidPaymentProof");
@@ -43,10 +43,11 @@ public sealed class PaymentWorkflowService(
             return Failure("Pembayaran ini sudah menunggu konfirmasi.", "PaymentAlreadyAwaiting");
 
         var now = DateTimeOffset.UtcNow;
+        var previousStatus = participant.PaymentStatus;
         participant.PaymentStatus = ParticipantPaymentStatus.AwaitingConfirmation;
         participant.PaymentHistories.Add(new PaymentHistory
         {
-            PreviousStatus = ParticipantPaymentStatus.Unpaid,
+            PreviousStatus = previousStatus,
             NewStatus = ParticipantPaymentStatus.AwaitingConfirmation,
             ChangedByUserId = currentUserId,
             ChangedAt = now,
@@ -99,6 +100,8 @@ public sealed class PaymentWorkflowService(
         var participant = await LoadParticipantAsync(participantId, cancellationToken);
         if (!CanManage(participant, currentUserId, isAdmin)) return Failure("Tagihan tidak ditemukan.", "BillNotFound");
         if (participant!.PaymentStatus != ParticipantPaymentStatus.Paid) return Failure("Pembayaran ini belum berstatus Paid.", "PaymentNotPaid");
+        if (await db.ConsolidatedPaymentAllocations.AnyAsync(x => x.ParticipantId == participant.Id, cancellationToken))
+            return Failure("Pembayaran yang dialokasikan melalui saldo member tidak dapat dibuka kembali dari halaman transaksi.", "CannotReopenConsolidatedPayment");
 
         var now = DateTimeOffset.UtcNow;
         participant.PaymentHistories.Add(new PaymentHistory
@@ -110,6 +113,7 @@ public sealed class PaymentWorkflowService(
             ActionType = PaymentActionType.ModeratorReopened,
             Note = NormalizeNote(note)
         });
+        participant.PaidAmount = 0m;
         participant.PaymentStatus = ParticipantPaymentStatus.Unpaid;
         participant.PaidAt = null;
         participant.MarkedPaidByUserId = null;
@@ -140,11 +144,14 @@ public sealed class PaymentWorkflowService(
         pending.Note = NormalizeNote(note);
 
         var previous = participant.PaymentStatus;
+        var restoredStatus = participant.PaidAmount > 0m && participant.PaidAmount < participant.Amount
+            ? ParticipantPaymentStatus.Partial
+            : ParticipantPaymentStatus.Unpaid;
         var action = approve ? PaymentActionType.ModeratorConfirmed : PaymentActionType.ModeratorRejected;
         participant.PaymentHistories.Add(new PaymentHistory
         {
             PreviousStatus = previous,
-            NewStatus = approve ? ParticipantPaymentStatus.Paid : ParticipantPaymentStatus.Unpaid,
+            NewStatus = approve ? ParticipantPaymentStatus.Paid : restoredStatus,
             ChangedByUserId = currentUserId,
             ChangedAt = now,
             ActionType = action,
@@ -153,7 +160,7 @@ public sealed class PaymentWorkflowService(
         if (approve) ApplyPaid(participant, currentUserId, now, null);
         else
         {
-            participant.PaymentStatus = ParticipantPaymentStatus.Unpaid;
+            participant.PaymentStatus = restoredStatus;
             participant.PaidAt = null;
             participant.MarkedPaidByUserId = null;
         }
@@ -204,6 +211,7 @@ public sealed class PaymentWorkflowService(
                 ChangedAt = now,
                 ActionType = action.Value
             });
+        participant.PaidAmount = Math.Max(0m, Math.Round(participant.Amount, 2, MidpointRounding.AwayFromZero));
         participant.PaymentStatus = ParticipantPaymentStatus.Paid;
         participant.PaidAt = now;
         participant.MarkedPaidByUserId = currentUserId;

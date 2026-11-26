@@ -118,8 +118,8 @@ public sealed class TransactionShareExportService(IStringLocalizer<SharedResourc
 
         var paid = selected.Where(x => x.PaymentStatus == ParticipantPaymentStatus.Paid).ToList();
         var awaiting = selected.Where(x => x.PaymentStatus == ParticipantPaymentStatus.AwaitingConfirmation).ToList();
-        var collected = paid.Sum(x => x.Amount);
-        var outstanding = selected.Where(x => x.PaymentStatus != ParticipantPaymentStatus.Paid).Sum(x => x.Amount);
+        var collected = selected.Sum(x => x.EffectivePaidAmount);
+        var outstanding = selected.Where(x => x.PaymentStatus != ParticipantPaymentStatus.Paid).Sum(x => x.RemainingAmount);
         var pickupParticipantId = transaction.PickupAssignment?.SelectedParticipantId;
         var pickupName = pickupParticipantId.HasValue
             ? selected.FirstOrDefault(x => x.Id == pickupParticipantId.Value)?.Name

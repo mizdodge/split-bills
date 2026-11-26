@@ -14,6 +14,8 @@ public interface ISharePointNotificationOutboxService
     Task EnqueuePaymentApprovalRequestedAsync(TransactionParticipant participant, PaymentApproval approval, string actorUserId, CancellationToken cancellationToken = default);
     Task EnqueuePaymentRejectedAsync(TransactionParticipant participant, PaymentApproval approval, string actorUserId, CancellationToken cancellationToken = default);
     Task EnqueueFoodPickupSelectedAsync(BillTransaction transaction, FoodPickupAssignment assignment, FoodPickupDrawHistory history, string actorUserId, CancellationToken cancellationToken = default);
+    Task EnqueueConsolidatedPaymentSubmittedAsync(ConsolidatedPaymentRequest request, string memberDisplayName, IReadOnlyList<string> recipientUserIds, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    Task EnqueueConsolidatedPaymentRejectedAsync(ConsolidatedPaymentRequest request, string actorUserId, string? notificationBaseUrl, CancellationToken cancellationToken = default) => Task.CompletedTask;
 }
 
 public sealed class SharePointNotificationOutboxService(ApplicationDbContext db, IHttpContextAccessor? httpContextAccessor = null) : ISharePointNotificationOutboxService
@@ -98,6 +100,90 @@ public sealed class SharePointNotificationOutboxService(ApplicationDbContext db,
             Text("SharePointFoodPickupTitle", recipient),
             TeamsHtml(body, BuildParticipantUrl(transaction, participant.Id), Text("SharePointOpenBillDetails")),
             transaction, participant, null, DateTimeOffset.UtcNow, eventId, user.Id);
+    }
+
+    public async Task EnqueueConsolidatedPaymentSubmittedAsync(
+        ConsolidatedPaymentRequest request,
+        string memberDisplayName,
+        IReadOnlyList<string> recipientUserIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (!await IsEnabledAsync(cancellationToken) || recipientUserIds.Count == 0) return;
+        var baseUrl = RequestUrlBuilder.GetBaseUrl(httpContextAccessor?.HttpContext);
+        var users = await UsersAsync(recipientUserIds, cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        var amountLabel = request.AiExtractedAmount is > 0m
+            ? Money(request.AiExtractedAmount.Value)
+            : Text("AiAmountUnreadableShort");
+        foreach (var recipientId in recipientUserIds.Distinct(StringComparer.Ordinal))
+        {
+            if (!users.TryGetValue(recipientId, out var user) || string.IsNullOrWhiteSpace(user.Email) || !user.TeamsNotificationsEnabled)
+                continue;
+            var recipientName = Name(user);
+            db.SharePointNotificationOutbox.Add(new SharePointNotificationOutbox
+            {
+                EventId = $"consolidated-submitted:{request.Id}:{recipientId}",
+                EventType = SharePointNotificationEventType.PaymentApprovalRequested,
+                RecipientUserId = user.Id,
+                RecipientEmail = user.Email.Trim(),
+                RecipientName = recipientName,
+                ActorName = memberDisplayName,
+                Title = Text("SharePointConsolidatedSubmittedTitle", memberDisplayName),
+                Description = TeamsHtml(
+                    Text("SharePointConsolidatedSubmittedBody", recipientName, memberDisplayName, amountLabel),
+                    BuildUrl(baseUrl, "/MemberBalances"),
+                    Text("SharePointOpenMemberBalances")),
+                TransactionId = 0,
+                TransactionNumber = $"CP-{request.Id}",
+                MerchantName = "MemberBalances",
+                ParticipantId = 0,
+                ApprovalId = null,
+                Amount = request.AiExtractedAmount ?? 0m,
+                Status = SharePointNotificationStatus.Pending,
+                NextAttemptAt = now,
+                CreatedAt = now
+            });
+        }
+    }
+
+    public async Task EnqueueConsolidatedPaymentRejectedAsync(
+        ConsolidatedPaymentRequest request,
+        string actorUserId,
+        string? notificationBaseUrl,
+        CancellationToken cancellationToken = default)
+    {
+        if (!await IsEnabledAsync(cancellationToken)) return;
+        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(x => x.Id == request.MemberUserId, cancellationToken);
+        if (user is null || string.IsNullOrWhiteSpace(user.Email) || !user.TeamsNotificationsEnabled) return;
+        var actor = await DisplayNameAsync(actorUserId, cancellationToken);
+        var recipientName = Name(user);
+        var baseUrl = notificationBaseUrl ?? RequestUrlBuilder.GetBaseUrl(httpContextAccessor?.HttpContext);
+        var reason = string.IsNullOrWhiteSpace(request.RejectionReason) ? Text("SharePointNoRejectionReason") : request.RejectionReason;
+        var amount = request.RequestedFinalAmount ?? request.AiExtractedAmount ?? 0m;
+        var now = DateTimeOffset.UtcNow;
+        db.SharePointNotificationOutbox.Add(new SharePointNotificationOutbox
+        {
+            EventId = $"consolidated-rejected:{request.Id}",
+            EventType = SharePointNotificationEventType.PaymentRejected,
+            RecipientUserId = user.Id,
+            RecipientEmail = user.Email.Trim(),
+            RecipientName = recipientName,
+            ActorName = actor,
+            Title = Text("SharePointConsolidatedRejectedTitle", actor),
+            Description = TeamsHtml(
+                Text("SharePointConsolidatedRejectedBody", recipientName, amount > 0m ? Money(amount) : Text("AiAmountUnreadableShort"), actor, reason),
+                BuildUrl(baseUrl, "/MyBills"),
+                Text("SharePointOpenMyBills")),
+            TransactionId = 0,
+            TransactionNumber = $"CP-{request.Id}",
+            MerchantName = "MemberBalances",
+            ParticipantId = 0,
+            ApprovalId = null,
+            Amount = amount,
+            Status = SharePointNotificationStatus.Pending,
+            NextAttemptAt = now,
+            CreatedAt = now
+        });
     }
 
     private void Add(SharePointNotificationEventType type, string email, string recipient, string actor,

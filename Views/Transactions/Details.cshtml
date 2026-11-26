@@ -94,7 +94,7 @@
                     <span class="avatar">@person.Name[0].ToString().ToUpperInvariant()</span>
                     <div>
                         <strong>@person.Name @if (isPickupWinner) { <span class="pickup-inline-badge">★ @L["FoodPickupBadge"]</span> }</strong>
-                        <small>@(person.PaidAt.HasValue ? string.Format("{0} {1:dd MMM, HH:mm}", L["Paid"].Value, person.PaidAt.Value.ToLocalTime()) : L["WaitingForPayment"].Value)</small>
+                        <small>@(person.PaidAt.HasValue ? string.Format("{0} {1:dd MMM, HH:mm}", L["Paid"].Value, person.PaidAt.Value.ToLocalTime()) : person.EffectivePaidAmount > 0m ? $"{L["PaidShort"].Value} {currencyLabel} {person.EffectivePaidAmount:N0} · {L["RemainingShort"].Value} {currencyLabel} {person.RemainingAmount:N0}" : L["WaitingForPayment"].Value)</small>
                         @if (latestApproval?.Status == PaymentApprovalStatus.Rejected && !string.IsNullOrWhiteSpace(latestApproval.Note)) { <small class="text-danger">@L["RejectReason"]: @latestApproval.Note</small> }
                         @if (latestApproval is not null && !string.IsNullOrWhiteSpace(latestApproval.ProofFileName)) { <button type="button" class="btn btn-sm btn-soft mt-1" data-proof-viewer data-viewer-group="proof" data-viewer-url="@Url.Action("Proof", "Payments", new { id = latestApproval.Id })" data-viewer-title='@L["PaymentProof"]' aria-label='@L["ViewProof"]'>@L["ViewProof"]</button> }
                     </div>
@@ -112,10 +112,10 @@
                     }
                     else if (tx.Status != TransactionStatus.Draft && (User.IsInRole(DatabaseSeeder.AdminRole) || User.IsInRole(DatabaseSeeder.ModeratorRole)))
                     {
-                        <span class="status unpaid">@L["Unpaid"]</span>
+                        <span class="status @person.PaymentStatus.ToString().ToLowerInvariant()">@L[person.PaymentStatus.ToString()]</span>
                         <form asp-action="MarkPaid" method="post"><input type="hidden" name="id" value="@person.Id" /><button class="btn btn-primary btn-sm" type="submit" onclick="return confirm('@L["MarkPaidConfirm", person.Name]')">@L["MarkPaid"]</button></form>
                     }
-                    else { <span class="status unpaid">@L["Unpaid"]</span> }
+                    else { <span class="status @person.PaymentStatus.ToString().ToLowerInvariant()">@L[person.PaymentStatus.ToString()]</span> }
                 </div>
                 @if (breakdown is not null)
                 {

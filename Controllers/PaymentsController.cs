@@ -21,7 +21,7 @@ public sealed class PaymentsController(ApplicationDbContext db, UserManager<Appl
         var isAdmin = User.IsInRole(DatabaseSeeder.AdminRole);
         var userId = userManager.GetUserId(User)!;
         var query = db.PaymentApprovals.AsNoTracking()
-            .Where(x => x.Status == PaymentApprovalStatus.Pending)
+            .Where(x => x.Status == PaymentApprovalStatus.Pending && x.Participant!.PaymentStatus == ParticipantPaymentStatus.AwaitingConfirmation)
             .Include(x => x.Participant).ThenInclude(x => x!.Transaction)
             .AsQueryable();
         if (!isAdmin) query = query.Where(x => x.Participant!.Transaction!.UploadedByUserId == userId);

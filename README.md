@@ -11,8 +11,8 @@ AI extraction · Quantity-based splitting · Payment approval · Guest links · 
 ![SQLite](https://img.shields.io/badge/SQLite-zero_config-003B57?logo=sqlite&logoColor=white)
 ![Windows](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows&logoColor=white)
 ![Languages](https://img.shields.io/badge/UI-ID_%7C_EN-CDFF70?labelColor=003A40)
-![Release](https://img.shields.io/badge/release-v1.4.0-CDFF70?labelColor=003A40)
-![Tests](https://img.shields.io/badge/tests-337_passing-CDFF70?labelColor=003A40)
+![Release](https://img.shields.io/badge/release-v1.5.0-CDFF70?labelColor=003A40)
+![Tests](https://img.shields.io/badge/tests-365_passing-CDFF70?labelColor=003A40)
 
 </div>
 
@@ -78,6 +78,7 @@ SplitBill is a self-hosted ASP.NET Core 8 application that turns one or more rec
 | 🧮 | **Flexible splitting** | Equal split or per-item assignment using whole-quantity groups, multi-item people, shared portions, guests, registered accounts, and promo bundles such as B1G1. |
 | 🔎 | **Transparent math** | Members see their item shares, each allocated discount/fee, effective percentages, rounding, final amount, and receipt gallery with modal zoom. |
 | ✅ | **Two-step payment** | Members upload proof and select **I've paid**; Admin or the owning Moderator approves, rejects with a reason, reopens, or marks payment directly. |
+| 💳 | **Member balances & FIFO** | Members upload one consolidated proof on **My bills** with optional AI amount extraction; Admin or scoped Moderators review live C# FIFO previews across oldest-to-newest bills, record cash payments, reject with reasons, and prevent duplicates or silent overpayments. |
 | 📊 | **Reports and Excel** | Role-scoped date/status filters, all payment states, per-person order detail, and four standard Excel sheets. Points exports add a fifth Points History sheet with before/after scores and reasons. |
 | 🛵 | **Food pickup rotation** | Weighted Random, Round Robin, or Points: highest points get priority, ties are random, the winner resets to zero and other eligible participants gain one point. Independent histories, before/after audits, reports and Excel. Each dashboard also shows own current points for the signed-in account with a Points-mode applicability note. Admin can correct scores with a required reason and before/after audit. |
 | 📑 | **Paginated lists** | Transactions, bills, reports, approvals, notifications, users, and pickup history; filters and full Excel exports stay intact. |
@@ -183,4 +184,4 @@ SplitBill is available under the [MIT License](LICENSE).
 
 ## Status
 
-The current release gate passes **205 tests** with zero build warnings and zero errors. SplitBill is actively developed as a self-hosted application; practical feedback and contributions are welcome.
+The current release gate passes **365 tests** with zero build warnings and zero errors. SplitBill is actively developed as a self-hosted application; practical feedback and contributions are welcome.

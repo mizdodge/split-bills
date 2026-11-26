@@ -2389,4 +2389,135 @@ Poin prioritas kamu direset ke 0. Buka rincian untuk melihat perubahan poin.</va
   <data name="PointsEventManualAdjustment" xml:space="preserve"><value>Koreksi manual Admin</value></data>
   <data name="PointsChangedBy" xml:space="preserve"><value>Diubah oleh: {0}</value></data>
   <data name="PointsCorrectionOthersUnchanged" xml:space="preserve"><value>Hanya skor akun ini yang dikoreksi; akun lain tidak berubah.</value></data>
+  <data name="RejectReasonRequired" xml:space="preserve"><value>Alasan penolakan wajib diisi.</value></data>
+  <data name="RemainingShort" xml:space="preserve"><value>Sisa</value></data>
+  <data name="MemberBalances" xml:space="preserve"><value>Saldo member</value></data>
+  <data name="MemberBalancesAdminDescription" xml:space="preserve"><value>Pantau saldo tagihan setiap member, tinjau bukti transfer konsolidasi, dan catat pembayaran tunai dengan alokasi FIFO.</value></data>
+  <data name="MemberBalancesModeratorDescription" xml:space="preserve"><value>Pantau saldo member pada transaksi yang kamu kelola dan konfirmasi pembayaran secara FIFO.</value></data>
+  <data name="SingleBillApprovals" xml:space="preserve"><value>Approval per transaksi</value></data>
+  <data name="TotalOutstanding" xml:space="preserve"><value>Total sisa tagihan</value></data>
+  <data name="MembersWithBalance" xml:space="preserve"><value>Member punya tagihan</value></data>
+  <data name="ActiveOutstandingBills" xml:space="preserve"><value>Tagihan aktif belum lunas</value></data>
+  <data name="WaitingForConfirmation" xml:space="preserve"><value>Menunggu konfirmasi</value></data>
+  <data name="WaitingForConfirmationHint" xml:space="preserve"><value>Bukti transfer member dengan ekstraksi nominal AI dan pratinjau alokasi FIFO dari tagihan terlama.</value></data>
+  <data name="NoPendingConsolidatedPayments" xml:space="preserve"><value>Belum ada pembayaran konsolidasi yang menunggu konfirmasi</value></data>
+  <data name="MemberBalancesList" xml:space="preserve"><value>Daftar saldo member</value></data>
+  <data name="MemberBalancesListHint" xml:space="preserve"><value>Diurutkan dari sisa tagihan terbesar dan tagihan paling lama.</value></data>
+  <data name="SearchMember" xml:space="preserve"><value>Cari member</value></data>
+  <data name="SearchMemberPlaceholder" xml:space="preserve"><value>Nama tampilan atau username</value></data>
+  <data name="BalanceFilter" xml:space="preserve"><value>Filter saldo</value></data>
+  <data name="AllMembers" xml:space="preserve"><value>Semua member</value></data>
+  <data name="WithOutstandingOnly" xml:space="preserve"><value>Masih punya sisa tagihan</value></data>
+  <data name="WithPendingProofOnly" xml:space="preserve"><value>Ada bukti menunggu konfirmasi</value></data>
+  <data name="NoMemberBalancesFound" xml:space="preserve"><value>Data saldo member tidak ditemukan</value></data>
+  <data name="MemberName" xml:space="preserve"><value>Member</value></data>
+  <data name="ActiveBills" xml:space="preserve"><value>Tagihan aktif</value></data>
+  <data name="OriginalTotalBilled" xml:space="preserve"><value>Total ditagihkan</value></data>
+  <data name="OutstandingBalance" xml:space="preserve"><value>Sisa tagihan</value></data>
+  <data name="PendingProofs" xml:space="preserve"><value>Bukti pending</value></data>
+  <data name="Bill" xml:space="preserve"><value>Tagihan</value></data>
+  <data name="RemainingBefore" xml:space="preserve"><value>Sisa awal</value></data>
+  <data name="AllocatedAmount" xml:space="preserve"><value>Dialokasikan</value></data>
+  <data name="RemainingAfter" xml:space="preserve"><value>Sisa akhir</value></data>
+  <data name="ResultingStatus" xml:space="preserve"><value>Status hasil</value></data>
+  <data name="TotalAllocated" xml:space="preserve"><value>Total dialokasikan</value></data>
+  <data name="RemainingOutstandingAfter" xml:space="preserve"><value>Sisa saldo sesudah</value></data>
+  <data name="EnterValidAmountForPreview" xml:space="preserve"><value>Masukkan nominal valid untuk melihat pratinjau alokasi FIFO.</value></data>
+  <data name="PreviewUnavailable" xml:space="preserve"><value>Pratinjau alokasi belum dapat dimuat.</value></data>
+  <data name="UploadedAt" xml:space="preserve"><value>Diunggah</value></data>
+  <data name="AiStatusNotApplicable" xml:space="preserve"><value>Manual</value></data>
+  <data name="AiStatusSucceeded" xml:space="preserve"><value>AI Terbaca</value></data>
+  <data name="AiStatusLowConfidence" xml:space="preserve"><value>AI Perlu Cek</value></data>
+  <data name="AiStatusUnreadable" xml:space="preserve"><value>AI Tidak Terbaca</value></data>
+  <data name="AiStatusFailed" xml:space="preserve"><value>AI Gagal</value></data>
+  <data name="AiStatusManualOnly" xml:space="preserve"><value>Input Manual</value></data>
+  <data name="AiExtractedAmount" xml:space="preserve"><value>Nominal hasil AI</value></data>
+  <data name="AiAmountUnreadableShort" xml:space="preserve"><value>Tidak terbaca (isi manual)</value></data>
+  <data name="MemberOutstandingBalance" xml:space="preserve"><value>Total sisa member</value></data>
+  <data name="ReferenceNumber" xml:space="preserve"><value>Nomor referensi</value></data>
+  <data name="MemberNote" xml:space="preserve"><value>Catatan member</value></data>
+  <data name="DuplicateProofDetectedTitle" xml:space="preserve"><value>Peringatan: bukti pembayaran terdeteksi duplikat</value></data>
+  <data name="DuplicateProofDetectedWithId" xml:space="preserve"><value>Gambar atau nomor referensi ini cocok dengan permintaan pembayaran #{0}. Verifikasi sebelum mengonfirmasi.</value></data>
+  <data name="DuplicateProofDetectedHint" xml:space="preserve"><value>Gambar atau nomor referensi ini mirip dengan bukti pembayaran lain yang sudah ada.</value></data>
+  <data name="AiReviewWarningsTitle" xml:space="preserve"><value>Catatan pembacaan AI</value></data>
+  <data name="FinalConfirmedAmount" xml:space="preserve"><value>Nominal final dikonfirmasi</value></data>
+  <data name="EnterConfirmedAmountPlaceholder" xml:space="preserve"><value>Contoh: 45000</value></data>
+  <data name="OptionalNote" xml:space="preserve"><value>Catatan (opsional)</value></data>
+  <data name="OptionalNotePlaceholder" xml:space="preserve"><value>Catatan verifikasi atau sumber transfer</value></data>
+  <data name="AmountDiffersFromAiNotice" xml:space="preserve"><value>Nominal final berbeda dari hasil pembacaan AI dan akan dicatat sebagai penyesuaian manual pada audit.</value></data>
+  <data name="OverpaymentWarningTitle" xml:space="preserve"><value>Nominal melebihi total sisa tagihan</value></data>
+  <data name="OverpaymentWarningBody" xml:space="preserve"><value>Sisa tagihan tidak cukup untuk menampung seluruh nominal ini. Aplikasi tidak membuat saldo kredit otomatis. Sesuaikan nominal atau centang opsi pembatasan aman di bawah.</value></data>
+  <data name="ExcessAmount" xml:space="preserve"><value>Kelebihan</value></data>
+  <data name="OverpaymentCapOption" xml:space="preserve"><value>Terapkan hanya sebesar total sisa tagihan (lunasi semua tagihan yang ada dan catat kelebihan di audit)</value></data>
+  <data name="UseExactOutstandingAmount" xml:space="preserve"><value>Pakai nominal sisa tepat</value></data>
+  <data name="DuplicateProofConfirmCheckbox" xml:space="preserve"><value>Saya sudah memverifikasi bukti duplikat ini dan tetap ingin mengonfirmasi.</value></data>
+  <data name="AllocationPreview" xml:space="preserve"><value>Pratinjau alokasi FIFO</value></data>
+  <data name="ConfirmFifoPayment" xml:space="preserve"><value>Konfirmasi &amp; Alokasikan FIFO</value></data>
+  <data name="MemberBalanceDetail" xml:space="preserve"><value>Detail saldo member</value></data>
+  <data name="CashPayment" xml:space="preserve"><value>Tunai</value></data>
+  <data name="TransferProof" xml:space="preserve"><value>Transfer / Bukti</value></data>
+  <data name="Confirmed" xml:space="preserve"><value>Dikonfirmasi</value></data>
+  <data name="Rejected" xml:space="preserve"><value>Ditolak</value></data>
+  <data name="OutstandingBillsFifo" xml:space="preserve"><value>Tagihan outstanding (Urutan FIFO)</value></data>
+  <data name="OutstandingBillsFifoHint" xml:space="preserve"><value>Diurutkan dari tagihan terlama ke terbaru sesuai aturan pelunasan FIFO.</value></data>
+  <data name="AllMemberBillsSettled" xml:space="preserve"><value>Semua tagihan member ini sudah lunas.</value></data>
+  <data name="OriginalAmount" xml:space="preserve"><value>Tagihan awal</value></data>
+  <data name="RemainingBalance" xml:space="preserve"><value>Sisa tagihan</value></data>
+  <data name="RecordCashPayment" xml:space="preserve"><value>Catat pembayaran tunai</value></data>
+  <data name="RecordCashPaymentHint" xml:space="preserve"><value>Pembayaran tunai langsung dialokasikan secara FIFO dari tagihan terlama.</value></data>
+  <data name="ReceivedDate" xml:space="preserve"><value>Tanggal terima</value></data>
+  <data name="ConsolidatedPaymentHistory" xml:space="preserve"><value>Riwayat pembayaran &amp; alokasi</value></data>
+  <data name="ConsolidatedPaymentHistoryHint" xml:space="preserve"><value>Transfer terkonfirmasi, pembayaran tunai, penolakan, dan rincian alokasi per transaksi.</value></data>
+  <data name="NoPaymentHistoryYet" xml:space="preserve"><value>Belum ada riwayat pembayaran konsolidasi atau tunai.</value></data>
+  <data name="AmountAdjustedFromAi" xml:space="preserve"><value>Diedit dari AI</value></data>
+  <data name="PaymentDateLabel" xml:space="preserve"><value>Tanggal bayar</value></data>
+  <data name="ConfirmedByLabel" xml:space="preserve"><value>Diproses oleh</value></data>
+  <data name="OverpaymentCappedAudit" xml:space="preserve"><value>Kelebihan {0} dicatat terpisah dan tidak dialokasikan menjadi saldo kredit.</value></data>
+  <data name="Note" xml:space="preserve"><value>Catatan</value></data>
+  <data name="ConsolidatedPaymentUploadTitle" xml:space="preserve"><value>Bayar beberapa tagihan dengan satu bukti transfer</value></data>
+  <data name="ConsolidatedPaymentUploadHint" xml:space="preserve"><value>Unggah satu bukti transfer. AI membaca nominalnya lalu Admin/Moderator mengonfirmasi alokasi FIFO dari tagihan terlama.</value></data>
+  <data name="UploadConsolidatedProof" xml:space="preserve"><value>Kirim bukti pembayaran</value></data>
+  <data name="ConsolidatedPaymentMemberHistoryHint" xml:space="preserve"><value>Status verifikasi bukti konsolidasi, pembayaran tunai, dan alokasi ke tiap tagihan.</value></data>
+  <data name="ConsolidatedAllocationsOnBill" xml:space="preserve"><value>Alokasi pembayaran konsolidasi / tunai</value></data>
+  <data name="ConsolidatedAllocationsOnBillHint" xml:space="preserve"><value>Pembayaran yang sudah dialokasikan secara FIFO ke tagihan ini.</value></data>
+  <data name="NotificationConsolidatedSubmitted" xml:space="preserve"><value>Bukti pembayaran konsolidasi baru</value></data>
+  <data name="NotificationConsolidatedConfirmed" xml:space="preserve"><value>Pembayaran konsolidasi dikonfirmasi</value></data>
+  <data name="NotificationConsolidatedRejected" xml:space="preserve"><value>Bukti pembayaran konsolidasi ditolak</value></data>
+  <data name="NotificationCashRecorded" xml:space="preserve"><value>Pembayaran tunai dicatat</value></data>
+  <data name="InvalidPaymentAmount" xml:space="preserve"><value>Nominal pembayaran harus lebih besar dari 0.</value></data>
+  <data name="ConsolidatedRequestNotFound" xml:space="preserve"><value>Permintaan pembayaran tidak ditemukan atau di luar cakupan aksesmu.</value></data>
+  <data name="MemberNotFound" xml:space="preserve"><value>Data member tidak ditemukan.</value></data>
+  <data name="NoOutstandingBalanceToAllocate" xml:space="preserve"><value>Tidak ada sisa tagihan outstanding yang dapat dialokasikan pada mata uang tersebut.</value></data>
+  <data name="NoOutstandingBillsForPayment" xml:space="preserve"><value>Kamu tidak memiliki tagihan outstanding yang perlu dibayar.</value></data>
+  <data name="DuplicatePendingProof" xml:space="preserve"><value>Bukti pembayaran yang sama sudah sedang menunggu konfirmasi.</value></data>
+  <data name="ConsolidatedProofSubmittedSuccess" xml:space="preserve"><value>Bukti pembayaran berhasil dikirim dan sedang menunggu konfirmasi Admin/Moderator.</value></data>
+  <data name="ConsolidatedRequestAlreadyProcessed" xml:space="preserve"><value>Permintaan pembayaran ini sudah diproses sebelumnya atau datanya berubah.</value></data>
+  <data name="DuplicateProofConfirmationRequired" xml:space="preserve"><value>Bukti ini terdeteksi duplikat. Centang kotak persetujuan verifikasi duplikat sebelum mengonfirmasi.</value></data>
+  <data name="OverpaymentRequiresDecision" xml:space="preserve"><value>Nominal melebihi sisa tagihan. Sesuaikan nominal atau pilih opsi pembatasan ke total sisa tagihan.</value></data>
+  <data name="OverpaymentRequiresDecisionWithAmounts" xml:space="preserve"><value>Nominal melebihi total sisa tagihan ({0}) sebesar {1}. Sesuaikan nominal atau centang opsi pembatasan ke sisa tagihan.</value></data>
+  <data name="ConsolidatedPaymentConfirmedSuccess" xml:space="preserve"><value>Pembayaran berhasil dikonfirmasi dan dialokasikan secara FIFO.</value></data>
+  <data name="ConsolidatedPaymentRejectedSuccess" xml:space="preserve"><value>Permintaan pembayaran ditolak. Saldo tagihan member tidak berubah.</value></data>
+  <data name="InvalidCashReceivedDate" xml:space="preserve"><value>Tanggal penerimaan pembayaran tunai tidak valid.</value></data>
+  <data name="CashPaymentRecordedSuccess" xml:space="preserve"><value>Pembayaran tunai berhasil dicatat dan dialokasikan secara FIFO.</value></data>
+  <data name="CannotReopenConsolidatedPayment" xml:space="preserve"><value>Tagihan yang sudah menerima alokasi saldo member/FIFO tidak dapat dibuka kembali sebagai belum dibayar dari halaman transaksi.</value></data>
+  <data name="SharePointConsolidatedSubmittedTitle" xml:space="preserve"><value>Bukti pembayaran konsolidasi dari {0}</value></data>
+  <data name="SharePointConsolidatedSubmittedBody" xml:space="preserve"><value>Halo {0},
+
+{1} mengunggah satu bukti pembayaran konsolidasi.
+
+Nominal terbaca AI: {2}
+
+Buka menu Saldo member di SplitBill untuk meninjau pratinjau FIFO dan mengonfirmasinya.</value></data>
+  <data name="SharePointOpenMemberBalances" xml:space="preserve"><value>Buka Saldo member</value></data>
+  <data name="SharePointConsolidatedRejectedTitle" xml:space="preserve"><value>Pembayaran konsolidasi ditolak oleh {0}</value></data>
+  <data name="SharePointConsolidatedRejectedBody" xml:space="preserve"><value>Halo {0},
+
+Bukti pembayaran konsolidasimu ditolak.
+
+Nominal: {1}
+Ditolak oleh: {2}
+Alasan: {3}
+
+Buka My bills untuk memeriksa rincian dan mengunggah ulang bukti yang sesuai.</value></data>
+  <data name="SharePointOpenMyBills" xml:space="preserve"><value>Buka My bills</value></data>
 </root>

@@ -132,6 +132,7 @@ builder.Services.AddHttpClient("CurrencyRateProvider", (services, client) =>
 });
 builder.Services.AddHttpClient(nameof(LibNetWebPushTransport), client => client.Timeout = TimeSpan.FromSeconds(30));
 builder.Services.AddScoped<IAiReceiptService, AiReceiptService>();
+builder.Services.AddScoped<IAiPaymentProofService, AiReceiptService>();
 builder.Services.AddScoped<IAiModelCatalogService, AiModelCatalogService>();
 builder.Services.AddScoped<ISharePointGraphService, SharePointGraphService>();
 builder.Services.AddScoped<IMicrosoftGraphIdentityService, MicrosoftGraphIdentityService>();
@@ -158,6 +159,7 @@ builder.Services.AddScoped<IWebPushTransport>(services =>
 builder.Services.AddScoped<WebPushDeliveryProcessor>();
 builder.Services.AddHostedService<WebPushDispatcher>();
 builder.Services.AddScoped<IPaymentWorkflowService, PaymentWorkflowService>();
+builder.Services.AddScoped<IMemberBalanceService, MemberBalanceService>();
 builder.Services.AddScoped<IPaymentProofStorageService, PaymentProofStorageService>();
 builder.Services.AddScoped<IUploadedImageProcessor, UploadedImageProcessor>();
 builder.Services.AddScoped<IInstallationSetupService, InstallationSetupService>();

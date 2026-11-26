@@ -157,9 +157,9 @@ public sealed class ReportQueryService(ApplicationDbContext db, UserManager<Appl
     {
         var latestApproval = participant.PaymentApprovals.OrderByDescending(x => x.ResolvedAt ?? x.RequestedAt).FirstOrDefault();
         var latestHistory = participant.PaymentHistories.OrderByDescending(x => x.ChangedAt).FirstOrDefault();
-        var paid = participant.PaymentStatus == ParticipantPaymentStatus.Paid ? participant.Amount : 0;
-        var awaiting = participant.PaymentStatus == ParticipantPaymentStatus.AwaitingConfirmation ? participant.Amount : 0;
-        var unpaid = participant.PaymentStatus == ParticipantPaymentStatus.Unpaid ? participant.Amount : 0;
+        var paid = participant.EffectivePaidAmount;
+        var awaiting = participant.PaymentStatus == ParticipantPaymentStatus.AwaitingConfirmation ? participant.RemainingAmount : 0m;
+        var unpaid = participant.PaymentStatus is ParticipantPaymentStatus.Unpaid or ParticipantPaymentStatus.Partial ? participant.RemainingAmount : 0m;
         return new ReportParticipantProjection
         {
             ParticipantId = participant.Id, TransactionId = tx.Id, TransactionNumber = tx.TransactionNumber,

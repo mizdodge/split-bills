@@ -42,7 +42,7 @@ public sealed class DashboardAnalyticsService : IDashboardAnalyticsService
                 StringComparer.OrdinalIgnoreCase)
             .Select(group => new DashboardOutstandingPersonViewModel(
                 group.Select(x => x.Participant.Name.Trim()).FirstOrDefault(x => x.Length > 0) ?? "-",
-                group.Sum(x => ToReporting(x.Transaction, x.Participant.Amount)),
+                group.Sum(x => ToReporting(x.Transaction, x.Participant.RemainingAmount)),
                 group.Select(x => x.Transaction.Id).Distinct().Count()))
             .OrderByDescending(x => x.Amount)
             .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
@@ -55,7 +55,7 @@ public sealed class DashboardAnalyticsService : IDashboardAnalyticsService
             {
                 Transaction = x,
                 Date = EffectiveDate(x),
-                Amount = x.Participants.Where(p => p.PaymentStatus != ParticipantPaymentStatus.Paid).Sum(p => ToReporting(x, p.Amount))
+                Amount = x.Participants.Where(p => p.PaymentStatus != ParticipantPaymentStatus.Paid).Sum(p => ToReporting(x, p.RemainingAmount))
             })
             .Where(x => x.Amount > 0)
             .OrderBy(x => x.Date)
@@ -130,8 +130,8 @@ public sealed class DashboardAnalyticsService : IDashboardAnalyticsService
             .ToDictionary(group => group.Key, group => new
             {
                 Total = group.Sum(x => ToReporting(x.Transaction!, x.Amount)),
-                Paid = group.Where(x => x.PaymentStatus == ParticipantPaymentStatus.Paid).Sum(x => ToReporting(x.Transaction!, x.Amount)),
-                Outstanding = group.Where(x => x.PaymentStatus != ParticipantPaymentStatus.Paid).Sum(x => ToReporting(x.Transaction!, x.Amount))
+                Paid = group.Sum(x => ToReporting(x.Transaction!, x.EffectivePaidAmount)),
+                Outstanding = group.Where(x => x.PaymentStatus != ParticipantPaymentStatus.Paid).Sum(x => ToReporting(x.Transaction!, x.RemainingAmount))
             });
         var maximum = months.Select(month => monthlyTotals.TryGetValue(month, out var value) ? value.Total : 0m).DefaultIfEmpty().Max();
         var history = months.Select(month =>
@@ -162,8 +162,8 @@ public sealed class DashboardAnalyticsService : IDashboardAnalyticsService
         return new DashboardMemberAnalyticsResult(
             history.Last().TotalAmount,
             history.Count > 1 ? history[^2].TotalAmount : 0,
-            visible.Where(x => x.PaymentStatus == ParticipantPaymentStatus.Paid).Sum(x => ToReporting(x.Transaction!, x.Amount)),
-            visible.Where(x => x.PaymentStatus != ParticipantPaymentStatus.Paid).Sum(x => ToReporting(x.Transaction!, x.Amount)),
+            visible.Sum(x => ToReporting(x.Transaction!, x.EffectivePaidAmount)),
+            visible.Where(x => x.PaymentStatus != ParticipantPaymentStatus.Paid).Sum(x => ToReporting(x.Transaction!, x.RemainingAmount)),
             history,
             recent);
     }

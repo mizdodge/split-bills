@@ -1,0 +1,295 @@
+@model MemberBalanceDetailViewModel
+@using System.Globalization
+@using Splitbill.Models
+@using Splitbill.ViewModels
+@{
+    var detail = Model.Detail;
+    ViewData["Title"] = $"{detail.DisplayName} · {L["MemberBalances"]}";
+    ViewData["ReturnUrl"] = Url.Action("Details", "MemberBalances", new { id = detail.MemberUserId });
+    string FormatMoney(decimal amount, string currencyCode)
+    {
+        var label = string.IsNullOrWhiteSpace(currencyCode) || currencyCode == "IDR" ? "Rp" : currencyCode;
+        var format = label == "Rp" && decimal.Truncate(amount) == amount ? "N0" : "N2";
+        return $"{label} {amount.ToString(format, CultureInfo.CurrentUICulture)}";
+    }
+    string PaymentTypeLabel(ConsolidatedPaymentType type) =>
+        type == ConsolidatedPaymentType.Cash ? L["CashPayment"].Value : L["TransferProof"].Value;
+    string RequestStatusLabel(ConsolidatedPaymentStatus status) =>
+        status == ConsolidatedPaymentStatus.Confirmed ? L["Confirmed"].Value : status == ConsolidatedPaymentStatus.Rejected ? L["Rejected"].Value : L["Pending"].Value;
+    string RequestStatusCss(ConsolidatedPaymentStatus status) =>
+        status == ConsolidatedPaymentStatus.Confirmed ? "paid" : status == ConsolidatedPaymentStatus.Rejected ? "unpaid" : "partial";
+}
+
+<div class="page-heading compact">
+    <div class="report-detail-heading">
+        <a class="back-link" asp-action="Index">← @L["MemberBalances"]</a>
+        <span class="eyebrow">@L["MemberBalanceDetail"]</span>
+        <h1>@detail.DisplayName</h1>
+        <p>@@@detail.UserName@(!string.IsNullOrWhiteSpace(detail.Email) ? $" · {detail.Email}" : string.Empty)</p>
+    </div>
+    <span class="status large @(detail.OutstandingBalance > 0m ? "unpaid" : "paid")">
+        @(detail.OutstandingBalance > 0m ? FormatMoney(detail.OutstandingBalance, detail.PrimaryCurrencyCode) : L["Paid"].Value)
+    </span>
+</div>
+
+<div class="stat-grid report-stats">
+    <article class="stat-card">
+        <span class="stat-icon">▤</span>
+        <div><small>@L["OriginalTotalBilled"]</small><strong class="money-small">@FormatMoney(detail.OriginalTotalBilled, detail.PrimaryCurrencyCode)</strong></div>
+    </article>
+    <article class="stat-card">
+        <span class="stat-icon success">✓</span>
+        <div><small>@L["PaidAmount"]</small><strong class="money-small">@FormatMoney(detail.PaidTotal, detail.PrimaryCurrencyCode)</strong></div>
+    </article>
+    <article class="stat-card accent">
+        <span class="stat-icon">Rp</span>
+        <div><small>@L["OutstandingBalance"]</small><strong class="money-small">@FormatMoney(detail.OutstandingBalance, detail.PrimaryCurrencyCode)</strong></div>
+    </article>
+    <article class="stat-card">
+        <span class="stat-icon warning">◔</span>
+        <div><small>@L["ActiveBills"]</small><strong>@detail.ActiveBillCount</strong></div>
+    </article>
+</div>
+
+@if (detail.PendingRequests.Count > 0)
+{
+    <section class="content-card mt-4">
+        <div class="section-head">
+            <div>
+                <h2>@L["WaitingForConfirmation"]</h2>
+                <p>@L["WaitingForConfirmationHint"]</p>
+            </div>
+        </div>
+        <partial name="_PendingRequests" model="detail.PendingRequests" />
+    </section>
+}
+
+<div class="member-balance-detail-grid mt-4">
+    <section class="content-card">
+        <div class="section-head">
+            <div>
+                <h2>@L["OutstandingBillsFifo"]</h2>
+                <p>@L["OutstandingBillsFifoHint"]</p>
+            </div>
+        </div>
+        @if (Model.PagedOutstandingBills.Count == 0)
+        {
+            <div class="empty-inline"><span>✓</span><strong>@L["NoOutstandingBills"]</strong><p>@L["AllMemberBillsSettled"]</p></div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="app-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>@L["Transactions"]</th>
+                            <th>@L["Date"]</th>
+                            <th>@L["OriginalAmount"]</th>
+                            <th>@L["PaidAmount"]</th>
+                            <th>@L["RemainingBalance"]</th>
+                            <th>@L["PaymentStatus"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{
+                            var billOffset = ViewData["Pagination:billsPage"] is PaginationViewModel bp ? (bp.Page - 1) * bp.PageSize : 0;
+                        }
+                        @for (var i = 0; i < Model.PagedOutstandingBills.Count; i++)
+                        {
+                            var bill = Model.PagedOutstandingBills[i];
+                            <tr>
+                                <td><span class="fifo-order-pill">#@(billOffset + i + 1)</span></td>
+                                <td>
+                                    <a asp-controller="Transactions" asp-action="Details" asp-route-id="@bill.TransactionId"><strong>@bill.MerchantName</strong></a>
+                                    <small>@bill.TransactionNumber</small>
+                                </td>
+                                <td>
+                                    <span>@bill.EffectiveDate.ToString("dd MMM yyyy")</span>
+                                    <small>@L["DaysOutstanding", bill.AgeDays]</small>
+                                </td>
+                                <td>@FormatMoney(bill.OriginalAmount, bill.CurrencyCode)</td>
+                                <td>@FormatMoney(bill.PaidAmount, bill.CurrencyCode)</td>
+                                <td><strong>@FormatMoney(bill.RemainingAmount, bill.CurrencyCode)</strong></td>
+                                <td><span class="status @bill.PaymentStatus.ToString().ToLowerInvariant()">@L[bill.PaymentStatus.ToString()]</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        @if (ViewData["Pagination:billsPage"] is PaginationViewModel billsPager) { <partial name="_Pagination" model="billsPager" /> }
+    </section>
+
+    <aside class="member-balance-side">
+        @if (detail.ActiveBillCount > 0)
+        {
+            <section class="content-card"
+                     data-fifo-preview-container
+                     data-preview-url="@Url.Action("PreviewAllocation", "MemberBalances")"
+                     data-member-id="@detail.MemberUserId"
+                     data-request-id=""
+                     data-currency-code="@Model.CashForm.CurrencyCode"
+                     data-bill-label="@L["Bill"]"
+                     data-date-label="@L["Date"]"
+                     data-remaining-before-label="@L["RemainingBefore"]"
+                     data-allocated-label="@L["AllocatedAmount"]"
+                     data-remaining-after-label="@L["RemainingAfter"]"
+                     data-status-label="@L["ResultingStatus"]"
+                     data-total-allocated-label="@L["TotalAllocated"]"
+                     data-remaining-outstanding-label="@L["RemainingOutstandingAfter"]"
+                     data-enter-valid-amount-text="@L["EnterValidAmountForPreview"]"
+                     data-preview-error-text="@L["PreviewUnavailable"]">
+                <div class="section-head">
+                    <div>
+                        <h2>@L["RecordCashPayment"]</h2>
+                        <p>@L["RecordCashPaymentHint"]</p>
+                    </div>
+                </div>
+                <form asp-action="RecordCash" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="MemberUserId" value="@detail.MemberUserId" />
+                    @if (detail.AvailableCurrencies.Count > 1)
+                    {
+                        <div class="form-group">
+                            <label for="cash-currency">@L["Currency"]</label>
+                            <select id="cash-currency" name="CurrencyCode" class="form-select" data-fifo-currency-input>
+                                @foreach (var code in detail.AvailableCurrencies)
+                                {
+                                    <option value="@code" selected="@(code == Model.CashForm.CurrencyCode)">@code</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    else
+                    {
+                        <input type="hidden" name="CurrencyCode" value="@Model.CashForm.CurrencyCode" data-fifo-currency-input />
+                    }
+                    <div class="form-grid two">
+                        <div class="form-group mb-0">
+                            <label for="cash-amount">@L["Amount"] (@Model.CashForm.CurrencyCode)</label>
+                            <input id="cash-amount" name="Amount" type="number" step="0.01" min="0.01" required class="form-control" placeholder='@L["EnterConfirmedAmountPlaceholder"]' data-fifo-amount-input />
+                        </div>
+                        <div class="form-group mb-0">
+                            <label for="cash-date">@L["ReceivedDate"]</label>
+                            <input id="cash-date" name="ReceivedDate" type="date" required class="form-control" value="@Model.CashForm.ReceivedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+                        </div>
+                    </div>
+                    <div class="form-group mt-3">
+                        <label for="cash-note">@L["OptionalNote"]</label>
+                        <input id="cash-note" name="Note" type="text" maxlength="500" class="form-control" placeholder='@L["OptionalNotePlaceholder"]' />
+                    </div>
+
+                    <div class="alert alert-warning balance-overpayment-box mt-3" data-fifo-overpayment-box hidden role="alert">
+                        <strong>! @L["OverpaymentWarningTitle"]</strong>
+                        <p class="mb-2">
+                            @L["OverpaymentWarningBody"]
+                            <span data-fifo-overpayment-detail></span>
+                        </p>
+                        <div class="overpayment-actions-row">
+                            <label class="overpayment-cap-check">
+                                <input type="checkbox" name="OverpaymentHandling" value="@((int)OverpaymentHandling.CapToOutstanding)" data-fifo-cap-checkbox />
+                                <span>@L["OverpaymentCapOption"]</span>
+                            </label>
+                            <button type="button" class="btn btn-sm btn-light" data-fifo-use-cap>@L["UseExactOutstandingAmount"]</button>
+                        </div>
+                    </div>
+
+                    <div class="fifo-preview-panel mt-3" data-fifo-preview-body>
+                        <div class="fifo-preview-empty">@L["EnterValidAmountForPreview"]</div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary" data-fifo-submit>@L["RecordCashPayment"]</button>
+                    </div>
+                </form>
+            </section>
+        }
+
+        <section class="content-card @(detail.ActiveBillCount > 0 ? "mt-4" : string.Empty)">
+            <div class="section-head">
+                <div>
+                    <h2>@L["ConsolidatedPaymentHistory"]</h2>
+                    <p>@L["ConsolidatedPaymentHistoryHint"]</p>
+                </div>
+            </div>
+            @if (Model.PagedHistory.Count == 0)
+            {
+                <div class="empty-inline compact-empty"><strong>@L["NoPaymentHistoryYet"]</strong></div>
+            }
+            else
+            {
+                <div class="consolidated-history-list">
+                    @foreach (var entry in Model.PagedHistory)
+                    {
+                        <article class="consolidated-history-card">
+                            <div class="consolidated-history-head">
+                                <div class="consolidated-history-badges">
+                                    <span class="payment-type-badge @(entry.PaymentType == ConsolidatedPaymentType.Cash ? "cash" : "transfer")">@PaymentTypeLabel(entry.PaymentType)</span>
+                                    <span class="status @RequestStatusCss(entry.Status)">@RequestStatusLabel(entry.Status)</span>
+                                    @if (entry.WasAmountManuallyAdjusted)
+                                    {
+                                        <span class="status partial">@L["AmountAdjustedFromAi"]</span>
+                                    }
+                                </div>
+                                <strong>@FormatMoney(entry.ConfirmedAmount ?? entry.RequestedFinalAmount ?? entry.AiExtractedAmount ?? 0m, entry.CurrencyCode)</strong>
+                            </div>
+                            <div class="consolidated-history-meta">
+                                <small>@L["PaymentDateLabel"]: @entry.PaymentDate.ToString("dd MMM yyyy") · @entry.SubmittedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</small>
+                                @if (!string.IsNullOrWhiteSpace(entry.ResolverDisplayName))
+                                {
+                                    <small>@L["ConfirmedByLabel"]: @entry.ResolverDisplayName@(entry.ResolvedAt.HasValue ? $" · {entry.ResolvedAt.Value.ToLocalTime():dd MMM yyyy HH:mm}" : string.Empty)</small>
+                                }
+                                @if (entry.AiExtractedAmount.HasValue)
+                                {
+                                    <small>@L["AiExtractedAmount"]: @FormatMoney(entry.AiExtractedAmount.Value, entry.CurrencyCode)</small>
+                                }
+                                @if (entry.OverpaymentExcessAmount > 0m)
+                                {
+                                    <small class="text-warning">@L["OverpaymentCappedAudit", FormatMoney(entry.OverpaymentExcessAmount, entry.CurrencyCode)]</small>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(entry.RejectionReason))
+                                {
+                                    <p class="text-danger mb-1 mt-1"><strong>@L["RejectReason"]:</strong> @entry.RejectionReason</p>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(entry.Note))
+                                {
+                                    <small>@L["Note"]: @entry.Note</small>
+                                }
+                            </div>
+                            @if (entry.HasProof)
+                            {
+                                <div class="mt-2">
+                                    <button type="button" class="btn btn-sm btn-soft" data-proof-viewer data-viewer-group="history-proof" data-viewer-url="@Url.Action("Proof", "MemberBalances", new { id = entry.RequestId })" data-viewer-title='@L["PaymentProof"]'>@L["ViewProof"]</button>
+                                </div>
+                            }
+                            @if (entry.Allocations.Count > 0)
+                            {
+                                <div class="consolidated-allocation-list mt-3">
+                                    @foreach (var alloc in entry.Allocations)
+                                    {
+                                        <div class="consolidated-allocation-row">
+                                            <div>
+                                                <a asp-controller="Transactions" asp-action="Details" asp-route-id="@alloc.TransactionId"><strong>@alloc.MerchantName</strong></a>
+                                                <small>@alloc.TransactionNumber · @alloc.EffectiveDate.ToString("dd MMM yyyy")</small>
+                                            </div>
+                                            <div class="consolidated-allocation-amounts">
+                                                <strong>@FormatMoney(alloc.AllocatedAmount, entry.CurrencyCode)</strong>
+                                                <small><span class="status @alloc.StatusAfter.ToString().ToLowerInvariant()">@L[alloc.StatusAfter.ToString()]</span>@(alloc.RemainingAfter > 0m ? $" · {L["RemainingShort"]}: {FormatMoney(alloc.RemainingAfter, entry.CurrencyCode)}" : string.Empty)</small>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </article>
+                    }
+                </div>
+            }
+            @if (ViewData["Pagination:historyPage"] is PaginationViewModel historyPager) { <partial name="_Pagination" model="historyPager" /> }
+        </section>
+    </aside>
+</div>
+
+@section Scripts {
+    <script src="~/js/member-balances.js" asp-append-version="true"></script>
+}

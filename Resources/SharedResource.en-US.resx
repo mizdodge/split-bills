@@ -2389,4 +2389,135 @@ Your priority points reset to 0. Open the details to see point changes.</value><
   <data name="PointsEventManualAdjustment" xml:space="preserve"><value>Manual Admin correction</value></data>
   <data name="PointsChangedBy" xml:space="preserve"><value>Changed by: {0}</value></data>
   <data name="PointsCorrectionOthersUnchanged" xml:space="preserve"><value>Only this account's score was corrected; other accounts are unchanged.</value></data>
+  <data name="RejectReasonRequired" xml:space="preserve"><value>A rejection reason is required.</value></data>
+  <data name="RemainingShort" xml:space="preserve"><value>Remaining</value></data>
+  <data name="MemberBalances" xml:space="preserve"><value>Member balances</value></data>
+  <data name="MemberBalancesAdminDescription" xml:space="preserve"><value>View each member's outstanding balance, review consolidated payment proofs, and record cash payments using FIFO allocation.</value></data>
+  <data name="MemberBalancesModeratorDescription" xml:space="preserve"><value>View member balances for transactions you manage and confirm payments using FIFO allocation.</value></data>
+  <data name="SingleBillApprovals" xml:space="preserve"><value>Single-bill approvals</value></data>
+  <data name="TotalOutstanding" xml:space="preserve"><value>Total outstanding</value></data>
+  <data name="MembersWithBalance" xml:space="preserve"><value>Members with balance</value></data>
+  <data name="ActiveOutstandingBills" xml:space="preserve"><value>Active unpaid/partial bills</value></data>
+  <data name="WaitingForConfirmation" xml:space="preserve"><value>Waiting for confirmation</value></data>
+  <data name="WaitingForConfirmationHint" xml:space="preserve"><value>Member payment proofs with AI-extracted amounts and FIFO allocation preview from the oldest outstanding bill.</value></data>
+  <data name="NoPendingConsolidatedPayments" xml:space="preserve"><value>No consolidated payments waiting for confirmation</value></data>
+  <data name="MemberBalancesList" xml:space="preserve"><value>Member balances</value></data>
+  <data name="MemberBalancesListHint" xml:space="preserve"><value>Sorted by highest outstanding balance and oldest outstanding bill.</value></data>
+  <data name="SearchMember" xml:space="preserve"><value>Search member</value></data>
+  <data name="SearchMemberPlaceholder" xml:space="preserve"><value>Display name or username</value></data>
+  <data name="BalanceFilter" xml:space="preserve"><value>Balance filter</value></data>
+  <data name="AllMembers" xml:space="preserve"><value>All members</value></data>
+  <data name="WithOutstandingOnly" xml:space="preserve"><value>With outstanding balance</value></data>
+  <data name="WithPendingProofOnly" xml:space="preserve"><value>With pending proof</value></data>
+  <data name="NoMemberBalancesFound" xml:space="preserve"><value>No member balances found</value></data>
+  <data name="MemberName" xml:space="preserve"><value>Member</value></data>
+  <data name="ActiveBills" xml:space="preserve"><value>Active bills</value></data>
+  <data name="OriginalTotalBilled" xml:space="preserve"><value>Original total billed</value></data>
+  <data name="OutstandingBalance" xml:space="preserve"><value>Outstanding balance</value></data>
+  <data name="PendingProofs" xml:space="preserve"><value>Pending proofs</value></data>
+  <data name="Bill" xml:space="preserve"><value>Bill</value></data>
+  <data name="RemainingBefore" xml:space="preserve"><value>Remaining before</value></data>
+  <data name="AllocatedAmount" xml:space="preserve"><value>Allocated</value></data>
+  <data name="RemainingAfter" xml:space="preserve"><value>Remaining after</value></data>
+  <data name="ResultingStatus" xml:space="preserve"><value>Resulting status</value></data>
+  <data name="TotalAllocated" xml:space="preserve"><value>Total allocated</value></data>
+  <data name="RemainingOutstandingAfter" xml:space="preserve"><value>Remaining balance after</value></data>
+  <data name="EnterValidAmountForPreview" xml:space="preserve"><value>Enter a valid amount to preview FIFO allocation.</value></data>
+  <data name="PreviewUnavailable" xml:space="preserve"><value>Allocation preview is unavailable.</value></data>
+  <data name="UploadedAt" xml:space="preserve"><value>Uploaded</value></data>
+  <data name="AiStatusNotApplicable" xml:space="preserve"><value>Manual</value></data>
+  <data name="AiStatusSucceeded" xml:space="preserve"><value>AI Extracted</value></data>
+  <data name="AiStatusLowConfidence" xml:space="preserve"><value>AI Low Confidence</value></data>
+  <data name="AiStatusUnreadable" xml:space="preserve"><value>AI Unreadable</value></data>
+  <data name="AiStatusFailed" xml:space="preserve"><value>AI Failed</value></data>
+  <data name="AiStatusManualOnly" xml:space="preserve"><value>Manual Input</value></data>
+  <data name="AiExtractedAmount" xml:space="preserve"><value>AI extracted amount</value></data>
+  <data name="AiAmountUnreadableShort" xml:space="preserve"><value>Unreadable (enter manually)</value></data>
+  <data name="MemberOutstandingBalance" xml:space="preserve"><value>Member outstanding total</value></data>
+  <data name="ReferenceNumber" xml:space="preserve"><value>Reference number</value></data>
+  <data name="MemberNote" xml:space="preserve"><value>Member note</value></data>
+  <data name="DuplicateProofDetectedTitle" xml:space="preserve"><value>Warning: suspicious duplicate payment proof</value></data>
+  <data name="DuplicateProofDetectedWithId" xml:space="preserve"><value>This proof image or reference number matches payment request #{0}. Verify carefully before confirming.</value></data>
+  <data name="DuplicateProofDetectedHint" xml:space="preserve"><value>This proof image or reference number matches another recorded payment.</value></data>
+  <data name="AiReviewWarningsTitle" xml:space="preserve"><value>AI extraction notes</value></data>
+  <data name="FinalConfirmedAmount" xml:space="preserve"><value>Final confirmed amount</value></data>
+  <data name="EnterConfirmedAmountPlaceholder" xml:space="preserve"><value>Example: 45000</value></data>
+  <data name="OptionalNote" xml:space="preserve"><value>Note (optional)</value></data>
+  <data name="OptionalNotePlaceholder" xml:space="preserve"><value>Verification note or transfer details</value></data>
+  <data name="AmountDiffersFromAiNotice" xml:space="preserve"><value>This amount differs from the AI extraction and will be recorded as a manual adjustment in the audit log.</value></data>
+  <data name="OverpaymentWarningTitle" xml:space="preserve"><value>Amount exceeds outstanding balance</value></data>
+  <data name="OverpaymentWarningBody" xml:space="preserve"><value>The entered amount exceeds the member's outstanding balance. Overpayment does not silently create credit. Lower the amount or confirm the safe cap option below.</value></data>
+  <data name="ExcessAmount" xml:space="preserve"><value>Excess</value></data>
+  <data name="OverpaymentCapOption" xml:space="preserve"><value>Apply only up to the total outstanding balance (settle all open bills and log the excess in audit)</value></data>
+  <data name="UseExactOutstandingAmount" xml:space="preserve"><value>Use exact outstanding amount</value></data>
+  <data name="DuplicateProofConfirmCheckbox" xml:space="preserve"><value>I verified this duplicate-flagged proof and want to confirm it.</value></data>
+  <data name="AllocationPreview" xml:space="preserve"><value>FIFO allocation preview</value></data>
+  <data name="ConfirmFifoPayment" xml:space="preserve"><value>Confirm &amp; Allocate FIFO</value></data>
+  <data name="MemberBalanceDetail" xml:space="preserve"><value>Member balance detail</value></data>
+  <data name="CashPayment" xml:space="preserve"><value>Cash</value></data>
+  <data name="TransferProof" xml:space="preserve"><value>Transfer / Proof</value></data>
+  <data name="Confirmed" xml:space="preserve"><value>Confirmed</value></data>
+  <data name="Rejected" xml:space="preserve"><value>Rejected</value></data>
+  <data name="OutstandingBillsFifo" xml:space="preserve"><value>Outstanding bills (FIFO order)</value></data>
+  <data name="OutstandingBillsFifoHint" xml:space="preserve"><value>Ordered oldest to newest for FIFO payment settlement.</value></data>
+  <data name="AllMemberBillsSettled" xml:space="preserve"><value>All bills for this member are settled.</value></data>
+  <data name="OriginalAmount" xml:space="preserve"><value>Original amount</value></data>
+  <data name="RemainingBalance" xml:space="preserve"><value>Remaining balance</value></data>
+  <data name="RecordCashPayment" xml:space="preserve"><value>Record cash payment</value></data>
+  <data name="RecordCashPaymentHint" xml:space="preserve"><value>Cash payments are allocated FIFO from the oldest outstanding bill.</value></data>
+  <data name="ReceivedDate" xml:space="preserve"><value>Received date</value></data>
+  <data name="ConsolidatedPaymentHistory" xml:space="preserve"><value>Payment &amp; allocation history</value></data>
+  <data name="ConsolidatedPaymentHistoryHint" xml:space="preserve"><value>Confirmed transfers, cash payments, rejections, and per-bill allocations.</value></data>
+  <data name="NoPaymentHistoryYet" xml:space="preserve"><value>No consolidated or cash payment history yet.</value></data>
+  <data name="AmountAdjustedFromAi" xml:space="preserve"><value>Adjusted from AI</value></data>
+  <data name="PaymentDateLabel" xml:space="preserve"><value>Payment date</value></data>
+  <data name="ConfirmedByLabel" xml:space="preserve"><value>Processed by</value></data>
+  <data name="OverpaymentCappedAudit" xml:space="preserve"><value>Excess of {0} was logged separately and not credited.</value></data>
+  <data name="Note" xml:space="preserve"><value>Note</value></data>
+  <data name="ConsolidatedPaymentUploadTitle" xml:space="preserve"><value>Pay multiple bills with one proof</value></data>
+  <data name="ConsolidatedPaymentUploadHint" xml:space="preserve"><value>Upload one payment proof. AI extracts the amount and Admin/Moderator confirms FIFO allocation from your oldest bill.</value></data>
+  <data name="UploadConsolidatedProof" xml:space="preserve"><value>Submit payment proof</value></data>
+  <data name="ConsolidatedPaymentMemberHistoryHint" xml:space="preserve"><value>Verification status for consolidated transfers, cash payments, and bill allocations.</value></data>
+  <data name="ConsolidatedAllocationsOnBill" xml:space="preserve"><value>Consolidated / cash payment allocations</value></data>
+  <data name="ConsolidatedAllocationsOnBillHint" xml:space="preserve"><value>FIFO payments applied to this bill.</value></data>
+  <data name="NotificationConsolidatedSubmitted" xml:space="preserve"><value>New consolidated payment proof</value></data>
+  <data name="NotificationConsolidatedConfirmed" xml:space="preserve"><value>Consolidated payment confirmed</value></data>
+  <data name="NotificationConsolidatedRejected" xml:space="preserve"><value>Consolidated payment rejected</value></data>
+  <data name="NotificationCashRecorded" xml:space="preserve"><value>Cash payment recorded</value></data>
+  <data name="InvalidPaymentAmount" xml:space="preserve"><value>Payment amount must be greater than zero.</value></data>
+  <data name="ConsolidatedRequestNotFound" xml:space="preserve"><value>Payment request was not found or is outside your access scope.</value></data>
+  <data name="MemberNotFound" xml:space="preserve"><value>Member account was not found.</value></data>
+  <data name="NoOutstandingBalanceToAllocate" xml:space="preserve"><value>There is no remaining outstanding balance to allocate in this currency.</value></data>
+  <data name="NoOutstandingBillsForPayment" xml:space="preserve"><value>You do not have any outstanding bills to pay.</value></data>
+  <data name="DuplicatePendingProof" xml:space="preserve"><value>This exact payment proof is already pending confirmation.</value></data>
+  <data name="ConsolidatedProofSubmittedSuccess" xml:space="preserve"><value>Payment proof uploaded and waiting for Admin/Moderator confirmation.</value></data>
+  <data name="ConsolidatedRequestAlreadyProcessed" xml:space="preserve"><value>This payment request has already been processed or modified.</value></data>
+  <data name="DuplicateProofConfirmationRequired" xml:space="preserve"><value>This proof is flagged as a possible duplicate. Check the duplicate-verification box before confirming.</value></data>
+  <data name="OverpaymentRequiresDecision" xml:space="preserve"><value>Amount exceeds the outstanding balance. Adjust the amount or choose the safe cap option.</value></data>
+  <data name="OverpaymentRequiresDecisionWithAmounts" xml:space="preserve"><value>Amount exceeds the outstanding balance ({0}) by {1}. Lower the amount or confirm the cap-to-outstanding option.</value></data>
+  <data name="ConsolidatedPaymentConfirmedSuccess" xml:space="preserve"><value>Payment confirmed and allocated via FIFO.</value></data>
+  <data name="ConsolidatedPaymentRejectedSuccess" xml:space="preserve"><value>Payment request rejected. Member bill balances remain unchanged.</value></data>
+  <data name="InvalidCashReceivedDate" xml:space="preserve"><value>The cash received date is invalid.</value></data>
+  <data name="CashPaymentRecordedSuccess" xml:space="preserve"><value>Cash payment recorded and allocated via FIFO.</value></data>
+  <data name="CannotReopenConsolidatedPayment" xml:space="preserve"><value>A bill settled through consolidated/FIFO member balance allocation cannot be reopened from the transaction page.</value></data>
+  <data name="SharePointConsolidatedSubmittedTitle" xml:space="preserve"><value>Consolidated payment proof from {0}</value></data>
+  <data name="SharePointConsolidatedSubmittedBody" xml:space="preserve"><value>Hello {0},
+
+{1} uploaded a consolidated payment proof.
+
+AI extracted amount: {2}
+
+Open Member balances in SplitBill to review the FIFO allocation preview and confirm it.</value></data>
+  <data name="SharePointOpenMemberBalances" xml:space="preserve"><value>Open Member balances</value></data>
+  <data name="SharePointConsolidatedRejectedTitle" xml:space="preserve"><value>Consolidated payment rejected by {0}</value></data>
+  <data name="SharePointConsolidatedRejectedBody" xml:space="preserve"><value>Hello {0},
+
+Your consolidated payment proof was rejected.
+
+Amount: {1}
+Rejected by: {2}
+Reason: {3}
+
+Open My bills to review the details and upload a valid proof.</value></data>
+  <data name="SharePointOpenMyBills" xml:space="preserve"><value>Open My bills</value></data>
 </root>

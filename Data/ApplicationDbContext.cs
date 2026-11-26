@@ -30,6 +30,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<PaymentHistory> PaymentHistories => Set<PaymentHistory>();
     public DbSet<ParticipantAccountLink> ParticipantAccountLinks => Set<ParticipantAccountLink>();
     public DbSet<PaymentApproval> PaymentApprovals => Set<PaymentApproval>();
+    public DbSet<ConsolidatedPaymentRequest> ConsolidatedPaymentRequests => Set<ConsolidatedPaymentRequest>();
+    public DbSet<ConsolidatedPaymentAllocation> ConsolidatedPaymentAllocations => Set<ConsolidatedPaymentAllocation>();
     public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
     public DbSet<ReceiptProcessingLog> ReceiptProcessingLogs => Set<ReceiptProcessingLog>();
     public DbSet<WebPushConfiguration> WebPushConfigurations => Set<WebPushConfiguration>();
@@ -215,6 +217,58 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         builder.Entity<PaymentApproval>()
             .HasIndex(x => new { x.ParticipantId, x.Status });
 
+        builder.Entity<ConsolidatedPaymentRequest>()
+            .HasOne(x => x.MemberUser)
+            .WithMany()
+            .HasForeignKey(x => x.MemberUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<ConsolidatedPaymentRequest>()
+            .HasOne(x => x.UploadedByUser)
+            .WithMany()
+            .HasForeignKey(x => x.UploadedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Entity<ConsolidatedPaymentRequest>()
+            .HasOne(x => x.ResolvedByUser)
+            .WithMany()
+            .HasForeignKey(x => x.ResolvedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.Entity<ConsolidatedPaymentRequest>()
+            .HasIndex(x => new { x.MemberUserId, x.Status });
+        builder.Entity<ConsolidatedPaymentRequest>()
+            .HasIndex(x => x.Status);
+        builder.Entity<ConsolidatedPaymentRequest>()
+            .HasIndex(x => x.ProofSha256Hash);
+        builder.Entity<ConsolidatedPaymentRequest>()
+            .HasIndex(x => x.AiReferenceNumber);
+
+        builder.Entity<ConsolidatedPaymentAllocation>()
+            .HasOne(x => x.ConsolidatedPaymentRequest)
+            .WithMany(x => x.Allocations)
+            .HasForeignKey(x => x.ConsolidatedPaymentRequestId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<ConsolidatedPaymentAllocation>()
+            .HasOne(x => x.Participant)
+            .WithMany(x => x.ConsolidatedAllocations)
+            .HasForeignKey(x => x.ParticipantId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<ConsolidatedPaymentAllocation>()
+            .HasOne(x => x.Transaction)
+            .WithMany()
+            .HasForeignKey(x => x.TransactionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<ConsolidatedPaymentAllocation>()
+            .HasIndex(x => new { x.ConsolidatedPaymentRequestId, x.AllocationOrder });
+        builder.Entity<ConsolidatedPaymentAllocation>()
+            .HasIndex(x => x.ParticipantId);
+        builder.Entity<ConsolidatedPaymentAllocation>()
+            .HasIndex(x => x.TransactionId);
+
         builder.Entity<UserNotification>()
             .HasOne(x => x.PaymentApproval)
             .WithMany()
@@ -223,6 +277,15 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
         builder.Entity<UserNotification>()
             .HasIndex(x => x.PaymentApprovalId);
+
+        builder.Entity<UserNotification>()
+            .HasOne(x => x.ConsolidatedPaymentRequest)
+            .WithMany()
+            .HasForeignKey(x => x.ConsolidatedPaymentRequestId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.Entity<UserNotification>()
+            .HasIndex(x => x.ConsolidatedPaymentRequestId);
 
         builder.Entity<UserNotification>()
             .HasOne(x => x.Participant)

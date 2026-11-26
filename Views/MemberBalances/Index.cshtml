@@ -1,0 +1,166 @@
+@model MemberBalancesIndexViewModel
+@using System.Globalization
+@using Splitbill.ViewModels
+@{
+    ViewData["Title"] = L["MemberBalances"];
+    ViewData["ReturnUrl"] = Url.Action("Index", "MemberBalances", new { search = Model.Search, filter = Model.Filter });
+    ViewData["FocusRequestId"] = Model.FocusRequestId;
+    string FormatMoney(decimal amount, string currencyCode)
+    {
+        var label = string.IsNullOrWhiteSpace(currencyCode) || currencyCode == "IDR" ? "Rp" : currencyCode;
+        var format = label == "Rp" && decimal.Truncate(amount) == amount ? "N0" : "N2";
+        return $"{label} {amount.ToString(format, CultureInfo.CurrentUICulture)}";
+    }
+}
+
+<div class="page-heading">
+    <div>
+        <span class="eyebrow">@L["Operations"]</span>
+        <h1>@L["MemberBalances"]</h1>
+        <p>@(Model.IsAdmin ? L["MemberBalancesAdminDescription"] : L["MemberBalancesModeratorDescription"])</p>
+    </div>
+    <a class="btn btn-light" asp-controller="Payments" asp-action="Approvals">@L["SingleBillApprovals"]</a>
+</div>
+
+<div class="stat-grid report-stats">
+    <article class="stat-card accent">
+        <span class="stat-icon">Rp</span>
+        <div><small>@L["TotalOutstanding"]</small><strong class="money-small">Rp @Model.TotalOutstandingBalance.ToString("N0")</strong></div>
+    </article>
+    <article class="stat-card">
+        <span class="stat-icon">👥</span>
+        <div><small>@L["MembersWithBalance"]</small><strong>@Model.MembersWithOutstandingCount</strong></div>
+    </article>
+    <article class="stat-card">
+        <span class="stat-icon warning">◔</span>
+        <div><small>@L["ActiveOutstandingBills"]</small><strong>@Model.TotalActiveBillsCount</strong></div>
+    </article>
+    <article class="stat-card">
+        <span class="stat-icon @(Model.PendingConfirmationCount > 0 ? "warning" : "success")">…</span>
+        <div><small>@L["WaitingForConfirmation"]</small><strong>@Model.PendingConfirmationCount</strong></div>
+    </article>
+</div>
+
+<section class="content-card mt-4" id="pending-requests">
+    <div class="section-head">
+        <div>
+            <h2>@L["WaitingForConfirmation"]</h2>
+            <p>@L["WaitingForConfirmationHint"]</p>
+        </div>
+        @if (Model.PendingConfirmationCount > 0)
+        {
+            <span class="status partial">@Model.PendingConfirmationCount @L["Pending"]</span>
+        }
+    </div>
+    @if (Model.PendingRequests.Count == 0)
+    {
+        <div class="empty-inline"><span>✓</span><strong>@L["NoPendingConsolidatedPayments"]</strong><p>@L["NewRequestsAppear"]</p></div>
+    }
+    else
+    {
+        <partial name="_PendingRequests" model="Model.PendingRequests" />
+    }
+    @if (ViewData["Pagination:pendingPage"] is PaginationViewModel pendingPager) { <partial name="_Pagination" model="pendingPager" /> }
+</section>
+
+<section class="content-card mt-4">
+    <div class="section-head">
+        <div>
+            <h2>@L["MemberBalancesList"]</h2>
+            <p>@L["MemberBalancesListHint"]</p>
+        </div>
+    </div>
+    <form method="get" class="filter-card member-balance-filter">
+        <div>
+            <label for="member-search">@L["SearchMember"]</label>
+            <input id="member-search" name="search" value="@Model.Search" type="search" class="form-control" placeholder='@L["SearchMemberPlaceholder"]' />
+        </div>
+        <div>
+            <label for="member-filter">@L["BalanceFilter"]</label>
+            <select id="member-filter" name="filter" class="form-select">
+                <option value="all" selected="@(string.IsNullOrWhiteSpace(Model.Filter) || Model.Filter == "all")">@L["AllMembers"]</option>
+                <option value="outstanding" selected="@(Model.Filter == "outstanding")">@L["WithOutstandingOnly"]</option>
+                <option value="pending" selected="@(Model.Filter == "pending")">@L["WithPendingProofOnly"]</option>
+            </select>
+        </div>
+        <button class="btn btn-primary" type="submit">@L["Apply"]</button>
+        <a class="btn btn-light" asp-action="Index">@L["Reset"]</a>
+    </form>
+
+    @if (Model.Members.Count == 0)
+    {
+        <div class="empty-inline"><span>👥</span><strong>@L["NoMemberBalancesFound"]</strong><p>@L["TryAnotherFilter"]</p></div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="app-table">
+                <thead>
+                    <tr>
+                        <th>@L["MemberName"]</th>
+                        <th>@L["ActiveBills"]</th>
+                        <th>@L["OriginalTotalBilled"]</th>
+                        <th>@L["OutstandingBalance"]</th>
+                        <th>@L["OldestOutstandingBill"]</th>
+                        <th>@L["PendingProofs"]</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var member in Model.Members)
+                    {
+                        <tr>
+                            <td>
+                                <a class="pending-member-link" asp-action="Details" asp-route-id="@member.MemberUserId"><strong>@member.DisplayName</strong></a>
+                                <small>@@@member.UserName</small>
+                            </td>
+                            <td>@L["BillCount", member.ActiveBillCount]</td>
+                            <td>@FormatMoney(member.OriginalTotalBilled, member.CurrencyCode)</td>
+                            <td>
+                                <strong class="@(member.OutstandingBalance > 0m ? "text-danger" : "text-success")">@FormatMoney(member.OutstandingBalance, member.CurrencyCode)</strong>
+                                @if (member.HasMixedCurrencies)
+                                {
+                                    <div class="currency-mini-tags">
+                                        @foreach (var pair in member.OutstandingByCurrency)
+                                        {
+                                            <small>@FormatMoney(pair.Value, pair.Key)</small>
+                                        }
+                                    </div>
+                                }
+                            </td>
+                            <td>
+                                @if (member.OldestOutstandingDate.HasValue)
+                                {
+                                    <span>@member.OldestOutstandingDate.Value.ToString("dd MMM yyyy")</span>
+                                    <small>@L["DaysOutstanding", member.OldestOutstandingAgeDays ?? 0]</small>
+                                }
+                                else
+                                {
+                                    <span>-</span>
+                                }
+                            </td>
+                            <td>
+                                @if (member.PendingProofCount > 0)
+                                {
+                                    <span class="status partial">@member.PendingProofCount @L["Pending"]</span>
+                                }
+                                else
+                                {
+                                    <span class="status draft">0</span>
+                                }
+                            </td>
+                            <td>
+                                <a class="btn btn-sm btn-soft" asp-action="Details" asp-route-id="@member.MemberUserId">@L["Details"]</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (ViewData["Pagination:page"] is PaginationViewModel pagePager) { <partial name="_Pagination" model="pagePager" /> }
+</section>
+
+@section Scripts {
+    <script src="~/js/member-balances.js" asp-append-version="true"></script>
+}

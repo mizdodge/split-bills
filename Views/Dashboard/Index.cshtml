@@ -111,7 +111,7 @@ else
             }
         </section>
         <section class="content-card">
-            <div class="section-head"><div><h2>@L["HighestOutstandingPeople"]</h2><p>@L["HighestOutstandingPeopleHint"]</p></div></div>
+            <div class="section-head"><div><h2>@L["HighestOutstandingPeople"]</h2><p>@L["HighestOutstandingPeopleHint"]</p></div><a asp-controller="MemberBalances" asp-action="Index">@L["MemberBalances"]</a></div>
             @if (Model.TopOutstandingPeople.Count == 0)
             {
                 <div class="empty-inline compact-empty"><strong>@L["NoOutstandingBills"]</strong></div>

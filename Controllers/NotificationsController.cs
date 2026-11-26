@@ -22,6 +22,7 @@ public sealed class NotificationsController(
         var notifications = await db.UserNotifications.AsNoTracking().Where(x => x.UserId == userId)
             .Include(x => x.Participant).ThenInclude(x => x!.Transaction)
             .Include(x => x.PaymentApproval)
+            .Include(x => x.ConsolidatedPaymentRequest).ThenInclude(x => x!.MemberUser)
             .ToListAsync(cancellationToken);
         notifications = this.Paginate(notifications.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id));
         WebPushStatusViewModel? pushStatus = null;
@@ -47,7 +48,17 @@ public sealed class NotificationsController(
                 TransactionNumber = x.Participant?.Transaction?.TransactionNumber ?? string.Empty,
                 Amount = x.Participant?.Amount ?? 0,
                 ParticipantId = x.ParticipantId, PaymentApprovalId = x.PaymentApprovalId,
-                RejectionReason = x.PaymentApproval?.Note
+                RejectionReason = x.PaymentApproval?.Note,
+                ConsolidatedPaymentRequestId = x.ConsolidatedPaymentRequestId,
+                ConsolidatedMemberName = !string.IsNullOrWhiteSpace(x.ConsolidatedPaymentRequest?.MemberUser?.DisplayName)
+                    ? x.ConsolidatedPaymentRequest!.MemberUser!.DisplayName
+                    : x.ConsolidatedPaymentRequest?.MemberUser?.UserName,
+                ConsolidatedAmount = x.ConsolidatedPaymentRequest?.ConfirmedAmount
+                    ?? x.ConsolidatedPaymentRequest?.RequestedFinalAmount
+                    ?? x.ConsolidatedPaymentRequest?.AiExtractedAmount,
+                ConsolidatedCurrency = x.ConsolidatedPaymentRequest?.CurrencyCode,
+                ConsolidatedRejectionReason = x.ConsolidatedPaymentRequest?.RejectionReason,
+                ConsolidatedType = x.ConsolidatedPaymentRequest?.PaymentType
             }).ToList()
         });
     }

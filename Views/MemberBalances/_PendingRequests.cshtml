@@ -1,0 +1,249 @@
+@model IReadOnlyList<PendingConsolidatedRequestItem>
+@using System.Globalization
+@using Splitbill.Models
+@using Splitbill.Services
+@{
+    var returnUrl = ViewData["ReturnUrl"] as string ?? Url.Action("Index", "MemberBalances");
+    var focusRequestId = ViewData["FocusRequestId"] as long?;
+    string FormatMoney(decimal amount, string currencyCode)
+    {
+        var label = string.IsNullOrWhiteSpace(currencyCode) || currencyCode == "IDR" ? "Rp" : currencyCode;
+        var format = label == "Rp" && decimal.Truncate(amount) == amount ? "N0" : "N2";
+        return $"{label} {amount.ToString(format, CultureInfo.CurrentUICulture)}";
+    }
+    string AiBadgeClass(AiExtractionStatus status) => status switch
+    {
+        AiExtractionStatus.Succeeded => "paid",
+        AiExtractionStatus.LowConfidence => "partial",
+        AiExtractionStatus.Unreadable or AiExtractionStatus.Failed => "unpaid",
+        _ => "draft"
+    };
+}
+<div class="pending-consolidated-list">
+    @foreach (var item in Model)
+    {
+        var isFocused = focusRequestId == item.RequestId;
+        var hasOverpayment = item.InitialPreview?.IsOverpayment == true;
+        var aiInputValue = item.AiExtractedAmount is > 0m
+            ? item.AiExtractedAmount.Value.ToString("0.##", CultureInfo.InvariantCulture)
+            : string.Empty;
+        <article id="pending-request-@item.RequestId"
+                 class="pending-request-card @(isFocused ? "is-focused" : string.Empty)"
+                 data-fifo-preview-container
+                 data-preview-url="@Url.Action("PreviewAllocation", "MemberBalances")"
+                 data-member-id="@item.MemberUserId"
+                 data-request-id="@item.RequestId"
+                 data-currency-code="@item.CurrencyCode"
+                 data-bill-label="@L["Bill"]"
+                 data-date-label="@L["Date"]"
+                 data-remaining-before-label="@L["RemainingBefore"]"
+                 data-allocated-label="@L["AllocatedAmount"]"
+                 data-remaining-after-label="@L["RemainingAfter"]"
+                 data-status-label="@L["ResultingStatus"]"
+                 data-total-allocated-label="@L["TotalAllocated"]"
+                 data-remaining-outstanding-label="@L["RemainingOutstandingAfter"]"
+                 data-enter-valid-amount-text="@L["EnterValidAmountForPreview"]"
+                 data-preview-error-text="@L["PreviewUnavailable"]">
+            <div class="pending-request-head">
+                <div class="pending-request-member">
+                    <span class="avatar">@(item.MemberDisplayName.Length > 0 ? item.MemberDisplayName[0].ToString().ToUpperInvariant() : "M")</span>
+                    <div>
+                        <a class="pending-member-link" asp-controller="MemberBalances" asp-action="Details" asp-route-id="@item.MemberUserId"><strong>@item.MemberDisplayName</strong></a>
+                        <small>@@@item.MemberUserName · @L["UploadedAt"]: @item.SubmittedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</small>
+                    </div>
+                </div>
+                <div class="pending-request-badges">
+                    <span class="status @AiBadgeClass(item.AiExtractionStatus)">@L[$"AiStatus{item.AiExtractionStatus}"]</span>
+                    @if (item.AiConfidence.HasValue)
+                    {
+                        <span class="confidence @(item.AiConfidence >= 0.75m && !item.AiNeedsReview ? "good" : "warn")">@L["AiConfidenceLabel", item.AiConfidence.Value.ToString("P0")]</span>
+                    }
+                    <span class="status partial">@L["AwaitingConfirmation"]</span>
+                </div>
+            </div>
+
+            <div class="pending-request-meta">
+                <div>
+                    <small>@L["AiExtractedAmount"]</small>
+                    <strong>@(item.AiExtractedAmount is > 0m ? FormatMoney(item.AiExtractedAmount.Value, item.AiExtractedCurrency ?? item.CurrencyCode) : L["AiAmountUnreadableShort"].Value)</strong>
+                </div>
+                <div>
+                    <small>@L["MemberOutstandingBalance"]</small>
+                    <strong>@FormatMoney(item.MemberOutstandingBalance, item.CurrencyCode)</strong>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(item.AiReferenceNumber))
+                {
+                    <div>
+                        <small>@L["ReferenceNumber"]</small>
+                        <strong>@item.AiReferenceNumber</strong>
+                    </div>
+                }
+                <div>
+                    <small>@L["PaymentProof"]</small>
+                    @if (item.HasProof)
+                    {
+                        <button type="button" class="btn btn-sm btn-soft" data-proof-viewer data-viewer-group="consolidated-proof-@item.RequestId" data-viewer-url="@Url.Action("Proof", "MemberBalances", new { id = item.RequestId })" data-viewer-title='@L["PaymentProof"]' aria-label='@L["ViewProof"]'>@L["ViewProof"]</button>
+                    }
+                    else
+                    {
+                        <span class="status unpaid">@L["MissingProof"]</span>
+                    }
+                </div>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(item.Note))
+            {
+                <p class="pending-member-note"><strong>@L["MemberNote"]:</strong> @item.Note</p>
+            }
+
+            @if (item.IsDuplicateProofFlagged)
+            {
+                <div class="alert alert-danger balance-warning-banner" role="alert">
+                    <strong>! @L["DuplicateProofDetectedTitle"]</strong>
+                    <span>@(item.DuplicateOfRequestId.HasValue ? L["DuplicateProofDetectedWithId", item.DuplicateOfRequestId.Value].Value : L["DuplicateProofDetectedHint"].Value)</span>
+                </div>
+            }
+
+            @if (item.AiWarnings.Count > 0 || !string.IsNullOrWhiteSpace(item.AiErrorMessage))
+            {
+                <div class="alert alert-warning balance-warning-banner" role="alert">
+                    <strong>@L["AiReviewWarningsTitle"]</strong>
+                    <ul class="mb-0 mt-1">
+                        @foreach (var warning in item.AiWarnings)
+                        {
+                            <li>@warning</li>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(item.AiErrorMessage) && item.AiWarnings.Count == 0)
+                        {
+                            <li>@item.AiErrorMessage</li>
+                        }
+                    </ul>
+                </div>
+            }
+
+            <div class="pending-request-forms">
+                <form asp-controller="MemberBalances" asp-action="Confirm" method="post" class="pending-confirm-form">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="RequestId" value="@item.RequestId" />
+                    <input type="hidden" name="ExpectedRowVersion" value="@item.RowVersion" />
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+
+                    <div class="confirm-inputs-grid">
+                        <div class="form-group mb-0">
+                            <label for="final-amount-@item.RequestId">@L["FinalConfirmedAmount"] (@item.CurrencyCode)</label>
+                            <input id="final-amount-@item.RequestId"
+                                   name="FinalAmount"
+                                   type="number"
+                                   step="0.01"
+                                   min="0.01"
+                                   required
+                                   class="form-control"
+                                   value="@aiInputValue"
+                                   placeholder='@L["EnterConfirmedAmountPlaceholder"]'
+                                   data-fifo-amount-input />
+                        </div>
+                        <div class="form-group mb-0">
+                            <label for="confirm-note-@item.RequestId">@L["OptionalNote"]</label>
+                            <input id="confirm-note-@item.RequestId" name="Note" type="text" maxlength="500" class="form-control" placeholder='@L["OptionalNotePlaceholder"]' />
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info balance-ai-diff-alert mt-3" data-fifo-ai-diff-alert hidden role="status">
+                        <span>@L["AmountDiffersFromAiNotice"]</span>
+                    </div>
+
+                    <div class="alert alert-warning balance-overpayment-box mt-3" data-fifo-overpayment-box hidden="@(!hasOverpayment)" role="alert">
+                        <strong>! @L["OverpaymentWarningTitle"]</strong>
+                        <p class="mb-2">
+                            @L["OverpaymentWarningBody"]
+                            <span data-fifo-overpayment-detail>
+                                @if (item.InitialPreview is not null && hasOverpayment)
+                                {
+                                    <text>(@L["OutstandingBalance"]: @FormatMoney(item.InitialPreview.TotalOutstandingBefore, item.CurrencyCode) · @L["ExcessAmount"]: @FormatMoney(item.InitialPreview.ExcessAmount, item.CurrencyCode))</text>
+                                }
+                            </span>
+                        </p>
+                        <div class="overpayment-actions-row">
+                            <label class="overpayment-cap-check">
+                                <input type="checkbox" name="OverpaymentHandling" value="@((int)OverpaymentHandling.CapToOutstanding)" data-fifo-cap-checkbox />
+                                <span>@L["OverpaymentCapOption"]</span>
+                            </label>
+                            <button type="button"
+                                    class="btn btn-sm btn-light"
+                                    data-fifo-use-cap
+                                    data-cap-value="@(item.InitialPreview?.TotalOutstandingBefore.ToString("0.##", CultureInfo.InvariantCulture) ?? string.Empty)">
+                                @L["UseExactOutstandingAmount"]
+                            </button>
+                        </div>
+                    </div>
+
+                    @if (item.IsDuplicateProofFlagged)
+                    {
+                        <label class="duplicate-confirm-check mt-3">
+                            <input type="checkbox" name="AllowDuplicateConfirmation" value="true" required />
+                            <span>@L["DuplicateProofConfirmCheckbox"]</span>
+                        </label>
+                    }
+
+                    <div class="fifo-preview-panel mt-3" data-fifo-preview-body>
+                        @if (item.InitialPreview is not null)
+                        {
+                            <div class="fifo-preview-summary">
+                                <span>@L["AllocationPreview"]</span>
+                                <span>@L["TotalAllocated"]: <strong>@FormatMoney(item.InitialPreview.TotalAllocated, item.CurrencyCode)</strong> · @L["RemainingOutstandingAfter"]: <strong>@FormatMoney(item.InitialPreview.RemainingOutstandingAfter, item.CurrencyCode)</strong></span>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="app-table fifo-preview-table">
+                                    <thead>
+                                        <tr>
+                                            <th>#</th>
+                                            <th>@L["Bill"]</th>
+                                            <th>@L["Date"]</th>
+                                            <th>@L["RemainingBefore"]</th>
+                                            <th>@L["AllocatedAmount"]</th>
+                                            <th>@L["RemainingAfter"]</th>
+                                            <th>@L["ResultingStatus"]</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @for (var i = 0; i < item.InitialPreview.Items.Count; i++)
+                                        {
+                                            var row = item.InitialPreview.Items[i];
+                                            <tr class="@(row.AllocatedAmount > 0m ? "fifo-row-affected" : "fifo-row-untouched")">
+                                                <td>@(i + 1)</td>
+                                                <td><strong>@row.MerchantName</strong><small>@row.TransactionNumber</small></td>
+                                                <td>@row.EffectiveDate.ToString("dd MMM yyyy")</td>
+                                                <td>@FormatMoney(row.RemainingBefore, item.CurrencyCode)</td>
+                                                <td><strong>@FormatMoney(row.AllocatedAmount, item.CurrencyCode)</strong></td>
+                                                <td>@FormatMoney(row.RemainingAfter, item.CurrencyCode)</td>
+                                                <td><span class="status @row.StatusAfter.ToString().ToLowerInvariant()">@L[row.StatusAfter.ToString()]</span></td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="fifo-preview-empty">@L["EnterValidAmountForPreview"]</div>
+                        }
+                    </div>
+
+                    <div class="pending-confirm-actions mt-3">
+                        <button type="submit" class="btn btn-primary" data-fifo-submit>@L["ConfirmFifoPayment"]</button>
+                    </div>
+                </form>
+
+                <form asp-controller="MemberBalances" asp-action="Reject" method="post" class="pending-reject-form">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="RequestId" value="@item.RequestId" />
+                    <input type="hidden" name="ExpectedRowVersion" value="@item.RowVersion" />
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                    <label class="visually-hidden" for="reject-reason-@item.RequestId">@L["RejectReason"]</label>
+                    <textarea id="reject-reason-@item.RequestId" name="Reason" class="form-control reject-note-input" maxlength="500" required placeholder='@L["RejectReasonPlaceholder"]'></textarea>
+                    <button type="submit" class="btn btn-outline-danger btn-sm">@L["Reject"]</button>
+                </form>
+            </div>
+        </article>
+    }
+</div>
