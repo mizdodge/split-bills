@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Splitbill.Data;
 
 namespace Splitbill.Services;
@@ -12,8 +13,12 @@ public static class MicrosoftOidcConfiguration
         options.SignInScheme = "MicrosoftLinkCookie";
         options.Authority = "https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0";
         options.ClientId = "unconfigured";
+        // Skip metadata discovery until usable Entra credentials are loaded.
+        options.Configuration = new OpenIdConnectConfiguration();
         options.CallbackPath = "/account/microsoft/oauth-callback";
         options.ResponseType = "code";
+        // A top-level GET preserves the existing Lax session and account-binding cookies.
+        options.ResponseMode = OpenIdConnectResponseMode.Query;
         options.UsePkce = true;
         options.MapInboundClaims = false;
         options.SaveTokens = false;
@@ -39,12 +44,18 @@ public static class MicrosoftOidcConfiguration
                 context.ProtocolMessage.MaxAge = "0";
             return Task.CompletedTask;
         };
+        options.Events.OnMessageReceived = context =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            context.Response.Headers["Referrer-Policy"] = "no-referrer";
+            return Task.CompletedTask;
+        };
         options.Events.OnTokenValidated = async context =>
         {
             var db = context.HttpContext.RequestServices.GetRequiredService<ApplicationDbContext>();
-            var config = await db.MicrosoftIntegrationConfigurations.AsNoTracking().SingleAsync(x => x.Id == 1);
-            var login = await db.MicrosoftLoginConfigurations.AsNoTracking().SingleAsync(x => x.Id == 1);
-            if (!login.Enabled || MicrosoftIdentity.Read(context.Principal, config.TenantId) is null)
+            var config = await db.MicrosoftIntegrationConfigurations.AsNoTracking().SingleOrDefaultAsync(x => x.Id == 1);
+            var login = await db.MicrosoftLoginConfigurations.AsNoTracking().SingleOrDefaultAsync(x => x.Id == 1);
+            if (config is null || login?.Enabled != true || MicrosoftIdentity.Read(context.Principal, config.TenantId) is null)
                 context.Fail("Microsoft identity is not allowed.");
         };
         options.Events.OnRemoteFailure = context =>
@@ -73,6 +84,7 @@ public sealed class MicrosoftOidcNamedOptions(IServiceScopeFactory scopeFactory)
             options.Authority = $"https://login.microsoftonline.com/{tenant:D}/v2.0";
             options.ClientId = config.ClientId;
             options.ClientSecret = secret;
+            options.Configuration = null;
         }
         catch (InvalidOperationException)
         {

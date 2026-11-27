@@ -41,6 +41,8 @@ Production callbacks require HTTPS; the localhost development exception does not
 
 Use `/account/microsoft/oauth-callback`, not `/signin-microsoft`, `/signin-oidc`, or `/account/microsoft-signin/callback`. The last path is the application's post-authentication action, not the registered OAuth middleware callback.
 
+Entra returns the authorization code through a top-level GET to the registered callback. This lets the browser send the existing SameSite=Lax SplitBill session and account-binding cookies for linking and verification. The callback still checks OIDC state and correlation and validates the ID token and nonce. Keep callback query strings out of IIS and reverse proxy access logs.
+
 ### 4. Configure sign-in permissions and consent
 
 1. Open **API permissions → Add a permission → Microsoft Graph → Delegated permissions**.
