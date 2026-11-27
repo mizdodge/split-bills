@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Splitbill.Data;
 using Splitbill.Models;
 using Splitbill.ViewModels;
@@ -12,7 +14,8 @@ public sealed class MicrosoftIntegrationService(
     IMicrosoftGraphIdentityService graph,
     IHttpContextAccessor httpContextAccessor,
     IDataProtectionProvider dataProtectionProvider,
-    ILogger<MicrosoftIntegrationService> logger) : IMicrosoftIntegrationService
+    ILogger<MicrosoftIntegrationService> logger,
+    IOptionsMonitorCache<OpenIdConnectOptions> oidcOptions) : IMicrosoftIntegrationService
 {
     public async Task<MicrosoftIntegrationSettingsViewModel> GetSettingsAsync(CancellationToken cancellationToken = default)
     {
@@ -70,6 +73,8 @@ public sealed class MicrosoftIntegrationService(
         login.CanonicalOrigin = GetCanonicalOrigin(httpContextAccessor.HttpContext?.Request);
         login.LastError = null;
         await db.SaveChangesAsync(cancellationToken);
+        // A handler may already have cached the old credentials (or the unconfigured placeholder).
+        oidcOptions.TryRemove(MicrosoftOidcConfiguration.Scheme);
     }
 
     /// <summary>Called during startup so legacy SharePoint credentials can be migrated safely once.</summary>

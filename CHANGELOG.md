@@ -1,3 +1,9 @@
+## 1.5.2 — 2026-11-27
+
+- Fixed Microsoft Entra sign-in when saved credentials are unavailable and switched the existing callback to a top-level GET so the browser carries the session and account-binding cookies.
+- Reloaded cached Entra credentials on the next sign-in after saving or rotating the client secret. Added redacted server warnings for unavailable credentials and callback failures.
+- Fixed payment-proof uploads that arrive after a bill has been marked paid. The member returns to the bill with its updated status.
+
 ## 1.5.1 — 2026-11-23
 
 - Added pending **Consolidated FIFO Payment Approvals** directly to `/Payments/Approvals` alongside single-bill claims (including AI extracted amount, proof modal viewer, editable final amount, live server-side FIFO allocation preview, overpayment/duplicate guards, and Confirm/Reject actions returning to `/Payments/Approvals`).

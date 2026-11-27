@@ -8,6 +8,8 @@ namespace Splitbill.Services;
 
 public static class MicrosoftOidcConfiguration
 {
+    public const string Scheme = "MicrosoftLink";
+
     public static void Configure(OpenIdConnectOptions options)
     {
         options.SignInScheme = "MicrosoftLinkCookie";
@@ -35,6 +37,8 @@ public static class MicrosoftOidcConfiguration
         {
             if (context.Options.ClientId == "unconfigured")
             {
+                context.HttpContext.RequestServices.GetRequiredService<ILogger<MicrosoftOidcNamedOptions>>()
+                    .LogWarning("Microsoft sign-in challenge stopped because usable Entra credentials were unavailable.");
                 context.Response.Redirect(context.Properties.Items.ContainsKey("security-intent") ? "/account/settings?verificationError=true" : "/account/login?microsoftError=true");
                 context.HandleResponse();
                 return Task.CompletedTask;
@@ -61,6 +65,8 @@ public static class MicrosoftOidcConfiguration
         options.Events.OnRemoteFailure = context =>
         {
             // Provider errors may contain personal data or protocol details. Keep them off the URL.
+            context.HttpContext.RequestServices.GetRequiredService<ILogger<MicrosoftOidcNamedOptions>>()
+                .LogWarning("Microsoft sign-in callback failed ({FailureType}).", context.Failure?.GetType().Name ?? "Unknown");
             context.Response.Redirect(context.Properties?.Items.ContainsKey("security-intent") == true ? "/account/settings?verificationError=true" : "/account/login?microsoftError=true");
             context.HandleResponse();
             return Task.CompletedTask;
@@ -72,7 +78,7 @@ public sealed class MicrosoftOidcNamedOptions(IServiceScopeFactory scopeFactory)
 {
     public void Configure(string? name, OpenIdConnectOptions options)
     {
-        if (name != "MicrosoftLink") return;
+        if (name != MicrosoftOidcConfiguration.Scheme) return;
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var config = db.MicrosoftIntegrationConfigurations.AsNoTracking().SingleOrDefault(x => x.Id == 1);
@@ -93,5 +99,5 @@ public sealed class MicrosoftOidcNamedOptions(IServiceScopeFactory scopeFactory)
                 .LogWarning("Microsoft credentials cannot be decrypted; local login remains available.");
         }
     }
-    public void Configure(OpenIdConnectOptions options) => Configure("MicrosoftLink", options);
+    public void Configure(OpenIdConnectOptions options) => Configure(MicrosoftOidcConfiguration.Scheme, options);
 }

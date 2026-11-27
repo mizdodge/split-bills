@@ -7,7 +7,7 @@ This guide covers the unified Microsoft Integration settings page. It uses the e
 1. Open **Admin → Microsoft Integration** and enter the existing registration's Directory (tenant) ID, Application (client) ID, and Secret Value.
 2. Save the credentials. The client secret is encrypted in the database with SplitBill's persistent DPAPI-backed Data Protection key ring and is never rendered, logged, or written to `appsettings.json`.
 3. Existing installations can use **Migrate existing SharePoint credentials**. Migration runs server-side, re-protects the legacy secret under the Microsoft Integration purpose, preserves the SharePoint site/list, enable state, outbox, users, bills, roles, and passwords, and does not require re-entry on the same machine.
-4. A secret rotation is shared by SSO and SharePoint. Test both features after restart before retiring the old secret. A credential change requires restart to activate the pending revision; local login remains available.
+4. A secret rotation is shared by SSO and SharePoint. After saving, start a new sign-in and test SharePoint before retiring the old secret. Each SplitBill process reloads its cached OIDC options on its next request after saving the credentials through that process.
 
 Do not copy `App_Data`, the SQLite database, or DPAPI keys between machines. A cross-machine reset clears machine-bound credentials and requires re-entry; verified local user records remain intact.
 
@@ -66,7 +66,7 @@ The current login requests `openid profile email`; it does not need `User.Read.A
 2. Reuse the stored secret if it is valid. If replacing it, copy the new **Value**, not **Secret ID**, immediately after creation; Microsoft does not display that value again.
 3. In SplitBill **Microsoft Integration → Sign-in / SSO**, confirm Tenant ID and Client ID. If shared credentials are already stored, leave the secret blank to retain them for the same IDs.
 4. If offered for a legacy installation, use **Migrate existing SharePoint credentials** instead of retyping the secret.
-5. Enable the Microsoft login/SSO switch and save. Follow the application's restart requirement after credential changes; retain a local Admin session until verification is complete.
+5. Enable the Microsoft login/SSO switch and save. Retain a local Admin session and start a fresh Microsoft sign-in to verify the saved credentials.
 6. In **Manage users**, ensure each intended person has an active local SplitBill account with the correct, distinct company email. Existing local roles and bill history remain attached to that account. Existing users must explicitly connect their accounts as described below; email and username are checked only for new-account collisions.
 
 Never paste a secret into documentation, screenshots, chat, or `appsettings.json`. Changing this shared secret affects SharePoint too; verify both services after rotation.
@@ -86,7 +86,7 @@ A successful SharePoint connection or saved settings does not prove SSO works. R
 | Symptom | Check |
 | --- | --- |
 | `AADSTS50011` / redirect URI mismatch | Compare the actual request callback with the saved **Web** URI: HTTPS, host, port, path and case. Start from the approved host. See [Microsoft redirect URI rules](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url). |
-| Invalid/expired client secret | Confirm the secret **Value**, expiry, tenant/client pair, and active server configuration after restart. Do not remove the old valid secret before testing its replacement. |
+| Invalid/expired client secret | Confirm the secret **Value**, expiry, and tenant/client pair. Save the replacement and test with a fresh sign-in before retiring the old secret. Migration restores clear the stored secret, so save it again on the destination. |
 | Need admin approval | Tenant admin reviews delegated consent and organizational user-consent policy. |
 | User is not assigned | Check Enterprise application assignment when **Assignment required** is enabled. |
 | Account not registered in SplitBill | Check the local active account and the matching rules below. Entra membership alone does not create a local account unless the Admin has enabled optional automatic registration and the identity passes its checks. |
