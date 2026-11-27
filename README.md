@@ -11,7 +11,7 @@ AI extraction · Quantity-based splitting · Payment approval · Guest links · 
 ![SQLite](https://img.shields.io/badge/SQLite-zero_config-003B57?logo=sqlite&logoColor=white)
 ![Windows](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows&logoColor=white)
 ![Languages](https://img.shields.io/badge/UI-ID_%7C_EN-CDFF70?labelColor=003A40)
-![Release](https://img.shields.io/badge/release-v1.5.1-CDFF70?labelColor=003A40)
+![Release](https://img.shields.io/badge/release-v1.5.2-CDFF70?labelColor=003A40)
 ![Tests](https://img.shields.io/badge/tests-368_passing-CDFF70?labelColor=003A40)
 
 </div>
