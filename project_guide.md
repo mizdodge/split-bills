@@ -343,7 +343,7 @@ Manage Users uses ASP.NET Core Identity through `IAdminUserService`. Admin can c
 | `POST /admin/microsoft/save` | Admin | Save shared Entra credentials and SSO toggle |
 | `POST /admin/microsoft/migrate-sharepoint` | Admin | Server-side DPAPI migration of legacy SharePoint credentials into shared Microsoft storage |
 | `POST /account/microsoft-signin/start` | Anonymous + antiforgery | Begin Microsoft OIDC sign-in over HTTPS; legacy GET /account/microsoft returns to login |
-| `/account/microsoft/oauth-callback` | OIDC middleware | Validate signature, issuer, audience, expiry, nonce and state before issuing a short-lived external cookie; /account/microsoft-signin/callback completes login or prepares link confirmation |
+| `GET /account/microsoft/oauth-callback` | OIDC middleware | Complete the code flow with PKCE and validate signature, issuer, audience, expiry, nonce, correlation and state. A top-level GET carries existing Lax cookies for account linking and verification. The application callback at /account/microsoft-signin/callback completes the flow. |
 | `GET /account/settings` and `/account/settings/confirm` | Authenticated | Account security settings and pending identity confirmation |
 | `POST /account/settings/connect`, `/confirm`, `/cancel`, `/disconnect` | Authenticated + antiforgery | Password-confirmed link initiation, single-use confirmation, cancellation and local-password-protected unlink |
 | `/AdminSharePoint` | Admin | Backward compatibility route: issues HTTP 302 redirect to `/admin/microsoft?tab=sharepoint` |
