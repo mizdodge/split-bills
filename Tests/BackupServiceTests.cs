@@ -55,12 +55,17 @@ public sealed class BackupServiceTests : IDisposable
         service.DeleteTemporary(staged.PhysicalPath);
     }
 
-    [Fact]
-    public async Task MigrationResetClearsMachineBoundConfigurationAndPushMaterial()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MigrationResetRegeneratesPushKeysAndPreservesInstallationSetting(bool pushEnabled)
     {
         db.AiConfigurations.Add(new Models.AiConfiguration { ProtectedApiKey = "cipher", Model = "model" });
         db.SharePointConfigurations.Add(new Models.SharePointConfiguration { ProtectedClientSecret = "cipher", Enabled = true });
-        db.WebPushConfigurations.Add(new Models.WebPushConfiguration { Id = 1, ProtectedPrivateKey = "cipher", PublicKey = "key" });
+        db.WebPushConfigurations.Add(new Models.WebPushConfiguration
+        {
+            Id = 1, Enabled = pushEnabled, ProtectedPrivateKey = "cipher", PublicKey = "key"
+        });
         await db.SaveChangesAsync();
         var service = Service();
 
@@ -72,9 +77,17 @@ public sealed class BackupServiceTests : IDisposable
         Assert.False(sharePoint.Enabled);
         Assert.Empty(sharePoint.ProtectedClientSecret);
         var push = await db.WebPushConfigurations.SingleAsync();
-        Assert.False(push.Enabled);
+        Assert.Equal(pushEnabled, push.Enabled);
+        Assert.Empty(push.PublicKey);
         Assert.Empty(push.ProtectedPrivateKey);
         Assert.Empty(await db.WebPushSubscriptions.ToListAsync());
+
+        var protector = new WebPushSecretProtector(new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider());
+        var keys = new WebPushKeyService(db, protector);
+        var regenerated = await keys.EnsureAsync();
+        Assert.Equal(pushEnabled, regenerated.Enabled);
+        Assert.Equal(65, VapidKeyGenerator.Decode(regenerated.PublicKey).Length);
+        Assert.Equal(32, VapidKeyGenerator.Decode(keys.UnprotectPrivateKey(regenerated)).Length);
     }
 
     private BackupService Service()

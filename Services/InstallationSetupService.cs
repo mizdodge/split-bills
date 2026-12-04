@@ -40,7 +40,9 @@ public sealed class InstallationSetupService(IDataProtectionProvider protectionP
             state.ProtectedBootstrapCode = null;
             state.BootstrapCodeExpiresAt = null;
         }
-        else if (!hasUsers && string.IsNullOrWhiteSpace(state.BootstrapCodeHash))
+        else if (!hasUsers && state.SetupCompletedAt is null &&
+                 (string.IsNullOrWhiteSpace(state.BootstrapCodeHash) ||
+                  state.BootstrapCodeExpiresAt is null || state.BootstrapCodeExpiresAt <= DateTimeOffset.UtcNow))
         {
             var code = GenerateCode();
             state.BootstrapCodeHash = Hash(code);

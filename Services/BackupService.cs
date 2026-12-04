@@ -132,7 +132,7 @@ public sealed class BackupService(IWebHostEnvironment environment, IConfiguratio
         }
         foreach (var item in await db.WebPushConfigurations.ToListAsync(cancellationToken))
         {
-            item.Enabled = false;
+            // The destination can generate a new key pair without changing the installation's opt-in policy.
             item.ProtectedPrivateKey = string.Empty;
             item.PublicKey = string.Empty;
         }

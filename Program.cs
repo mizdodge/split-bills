@@ -10,6 +10,7 @@ using Splitbill.Services;
 using System.Net;
 using System.Globalization;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
@@ -108,9 +109,24 @@ builder.Services.AddSession();
 var dataProtection = builder.Services.AddDataProtection()
     .SetApplicationName("SplitBill")
     .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionPath));
-if (!OperatingSystem.IsWindows())
-    throw new PlatformNotSupportedException("SplitBill encrypted AI settings require Windows DPAPI.");
-dataProtection.ProtectKeysWithDpapi(protectToLocalMachine: true);
+if (OperatingSystem.IsWindows())
+{
+    dataProtection.ProtectKeysWithDpapi(protectToLocalMachine: true);
+}
+else if (OperatingSystem.IsLinux())
+{
+    var certificatePath = builder.Configuration["DataProtection:CertificatePath"];
+    var privateKeyPath = builder.Configuration["DataProtection:PrivateKeyPath"];
+    if (string.IsNullOrWhiteSpace(certificatePath) || string.IsNullOrWhiteSpace(privateKeyPath))
+        throw new InvalidOperationException("Linux requires a Data Protection certificate and private key.");
+
+    var certificate = X509Certificate2.CreateFromPemFile(certificatePath, privateKeyPath);
+    dataProtection.ProtectKeysWithCertificate(certificate).UnprotectKeysWithAnyCertificate(certificate);
+}
+else
+{
+    throw new PlatformNotSupportedException("SplitBill supports Windows and Linux key protection.");
+}
 builder.Services.AddSingleton<IApplicationVersionProvider, ApplicationVersionProvider>();
 builder.Services.AddHttpClient(nameof(AiReceiptService), client => client.Timeout = TimeSpan.FromSeconds(90));
 builder.Services.AddHttpClient(nameof(AiModelCatalogService), client => client.Timeout = TimeSpan.FromSeconds(30));
@@ -187,13 +203,13 @@ var app = builder.Build();
 Directory.CreateDirectory(Path.Combine(appDataPath, "receipts"));
 Directory.CreateDirectory(Path.Combine(appDataPath, "payment-proofs"));
 
+app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
 
-app.UseForwardedHeaders();
 app.UseHttpsRedirection();
 app.UseStaticFiles(new StaticFileOptions
 {

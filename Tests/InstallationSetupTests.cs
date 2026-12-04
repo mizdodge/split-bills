@@ -32,6 +32,20 @@ public sealed class InstallationSetupTests : IDisposable
     }
 
     [Fact]
+    public async Task ExpiredBootstrapCodeIsReplaced()
+    {
+        var state = await setup.EnsureStateAsync(db);
+        var expiredCode = setup.RevealBootstrapCode(state);
+        state.BootstrapCodeExpiresAt = DateTimeOffset.UtcNow.AddSeconds(-1);
+        await db.SaveChangesAsync();
+
+        var renewed = await setup.EnsureStateAsync(db);
+
+        Assert.False(setup.VerifyBootstrapCode(renewed, expiredCode));
+        Assert.True(setup.VerifyBootstrapCode(renewed, setup.RevealBootstrapCode(renewed)));
+    }
+
+    [Fact]
     public async Task ExistingUsersCompleteSetupStateWithoutRegeneratingCode()
     {
         db.Users.Add(new Models.ApplicationUser { Id = "existing", UserName = "existing" });
