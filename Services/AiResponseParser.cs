@@ -32,6 +32,45 @@ public static class AiResponseParser
         return result;
     }
 
+    public static ReceiptWithOrderListAiResult ParseReceiptWithOrderList(string responseJson, AiApiMode mode)
+    {
+        var content = ExtractContentJson(responseJson, mode);
+        var result = JsonSerializer.Deserialize<ReceiptWithOrderListAiResult>(content, SerializerOptions)
+                     ?? throw new AiServiceException("JSON hasil AI kosong.");
+
+        result.Receipt ??= new ReceiptAiResult();
+        result.Receipt.Items ??= [];
+        result.Receipt.Charges ??= [];
+        result.Receipt.Warnings ??= [];
+        NormalizeOrderListCollections(result.OrderList ??= new OrderListAssignmentAiResult());
+        return result;
+    }
+
+    public static OrderListAssignmentAiResult ParseOrderListAssignment(string responseJson, AiApiMode mode)
+    {
+        var content = ExtractContentJson(responseJson, mode);
+        var result = JsonSerializer.Deserialize<OrderListAssignmentAiResult>(content, SerializerOptions)
+                     ?? throw new AiServiceException("JSON hasil AI kosong.");
+
+        NormalizeOrderListCollections(result);
+        return result;
+    }
+
+    private static void NormalizeOrderListCollections(OrderListAssignmentAiResult orderList)
+    {
+        orderList.Participants ??= [];
+        orderList.Assignments ??= [];
+        orderList.UnmatchedOrders ??= [];
+        orderList.AmbiguousItems ??= [];
+        orderList.Warnings ??= [];
+        foreach (var participant in orderList.Participants)
+            participant.CandidateMemberIds ??= [];
+        foreach (var assignment in orderList.Assignments)
+            assignment.ParticipantRefs ??= [];
+        foreach (var ambiguous in orderList.AmbiguousItems)
+            ambiguous.CandidateReceiptLineNumbers ??= [];
+    }
+
     private static string ExtractContentJson(string responseJson, AiApiMode mode)
     {
         using var document = JsonDocument.Parse(responseJson);

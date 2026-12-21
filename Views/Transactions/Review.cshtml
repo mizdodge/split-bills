@@ -6,6 +6,32 @@
 {
     <div class="retry-ai-card"><div><strong>@L["AmountNotRead"]</strong><small>@L["RunAiAgain"]</small></div><form asp-action="Reprocess" method="post" class="m-0"><input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-soft" type="submit">@L["RetryAi"]</button></form></div>
 }
+@if (Model.AutoAssignment is not null || !string.IsNullOrWhiteSpace(Model.ReservationOrderListText))
+{
+    <section class="content-card auto-assignment-review-strip mb-3">
+        <div class="auto-review-strip-head">
+            <div>
+                <strong>✦ @L["OrderListAttachedTitle"]</strong>
+                @if (Model.AutoAssignment is { } plan)
+                {
+                    <p class="mb-0">@L["OrderListReviewSummary", plan.Participants.Count, plan.FullyAssignedItemCount, plan.TotalReceiptItems, plan.Exceptions.Count]</p>
+                }
+                else
+                {
+                    <p class="mb-0">@L["OrderListSavedForRetry"]</p>
+                }
+            </div>
+            <span class="optional-badge">@L["AutoAssignmentReviewInStep3"]</span>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(Model.ReservationOrderListText))
+        {
+            <details class="order-list-preview-details mt-2">
+                <summary>@L["ViewPastedOrderList"]</summary>
+                <pre class="order-list-preview-pre">@Model.ReservationOrderListText</pre>
+            </details>
+        }
+    </section>
+}
 <form method="post" id="review-form" novalidate data-total-preview-url="@Url.Action("ReviewTotalPreview")" data-total-updating="@L["ReviewTotalUpdating"]" data-total-updated="@L["ReviewTotalUpdated"]" data-total-failed="@L["ReviewTotalFailed"]" data-total-manual="@L["ReviewTotalManual"]">
     <input asp-for="Id" type="hidden" />
     <input asp-for="RecalculateGrandTotal" type="hidden" />

@@ -82,6 +82,33 @@
             @if(ViewData["Pagination:pointHistoryPage"] is PaginationViewModel pointPager){<partial name="_Pagination" model="pointPager" />}
         </section>
     }
+    @if (Model.MismatchReports.Count > 0)
+    {
+        <section class="content-card mismatch-reports-card">
+            <div class="section-head"><div><h2>@L["MismatchReportsHeading"]</h2><p>@L["MismatchReportsHint"]</p></div><span class="status @(Model.MismatchReports.Any(x => !x.IsResolved) ? "partial" : "paid")">@Model.MismatchReports.Count(x => !x.IsResolved) @L["OpenCount"]</span></div>
+            <div class="mismatch-report-list">
+                @foreach (var report in Model.MismatchReports)
+                {
+                    <article class="mismatch-report-row @(report.IsResolved ? "is-resolved" : "is-open")">
+                        <div>
+                            <strong>@report.ReporterName <span class="status @(report.IsResolved ? "paid" : "partial")">@(report.IsResolved ? L["Resolved"] : L["Open"])</span></strong>
+                            <p class="mb-1">@report.Message</p>
+                            <small class="text-muted">@report.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</small>
+                        </div>
+                        @if (!report.IsResolved && (User.IsInRole(DatabaseSeeder.AdminRole) || User.IsInRole(DatabaseSeeder.ModeratorRole)))
+                        {
+                            <form asp-action="ResolveMismatchReport" method="post" class="m-0">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@report.Id" />
+                                <input type="hidden" name="transactionId" value="@tx.Id" />
+                                <button type="submit" class="btn btn-sm btn-light">@L["MarkResolved"]</button>
+                            </form>
+                        }
+                    </article>
+                }
+            </div>
+        </section>
+    }
     <section class="content-card"><div class="section-head"><div><h2>@L["PaymentStatusHeading"]</h2><p>@L["PeopleInTransaction", tx.Participants.Count]</p></div><span class="paid-count">@tx.Participants.Count(x => x.PaymentStatus == ParticipantPaymentStatus.Paid)/@tx.Participants.Count @L["Paid"]</span></div>
         <div class="payment-list">
         @foreach (var person in tx.Participants.OrderBy(x => x.Name))

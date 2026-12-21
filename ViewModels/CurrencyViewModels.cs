@@ -49,6 +49,7 @@ public sealed class GuestBillViewModel
     public List<string> ReceiptImageUrls { get; set; } = [];
     public string? PickupPerson { get; set; }
     public string? GuestParticipantName { get; set; }
+    public bool CanReportMismatch { get; set; } = true;
 }
 
 public sealed record GuestItemViewModel(string Name, decimal Quantity, decimal Amount);

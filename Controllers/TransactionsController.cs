@@ -24,9 +24,14 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
     ICurrencyCatalog? currencyCatalog = null,
     ICurrencyRateService? currencyRateService = null,
     IGuestAccessService? guestAccessService = null,
-    IGuestTransactionAccessService? guestTransactionAccessService = null) : Controller
+    IGuestTransactionAccessService? guestTransactionAccessService = null,
+    IAiReceiptOrderAssignmentService? orderAssignmentAiService = null,
+    IOrderListReconciliationService? orderListReconciliationService = null) : Controller
 {
     private static readonly JsonSerializerOptions ParticipantJsonOptions = new(JsonSerializerDefaults.Web);
+    private const int MaxOrderListLength = 20_000;
+    private IOrderListReconciliationService ReconciliationService => orderListReconciliationService ?? new OrderListReconciliationService();
+    private IAiReceiptOrderAssignmentService? OrderAssignmentAi => orderAssignmentAiService ?? aiReceiptService as IAiReceiptOrderAssignmentService;
 
     public async Task<IActionResult> Index() => View(new TransactionListViewModel
     {
@@ -42,6 +47,9 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
     {
         var validationError = ReceiptUploadValidator.Validate(model.ReceiptImages);
         if (validationError is not null) ModelState.AddModelError(nameof(model.ReceiptImages), validationError);
+        var normalizedOrderList = NormalizeOrderListText(model.OrderListText);
+        if (normalizedOrderList is not null && normalizedOrderList.Length > MaxOrderListLength)
+            ModelState.AddModelError(nameof(model.OrderListText), Text("OrderListTooLong", "Daftar reservasi/pesanan terlalu panjang (maksimal 20.000 karakter)."));
         if (!ModelState.IsValid) return View(model);
 
         var processor = imageProcessor ?? new UploadedImageProcessor();
@@ -79,6 +87,7 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
             TransactionNumber = $"TRX-{DateTime.Now:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}",
             MerchantName = "Struk baru", UploadDate = now, UploadedByUserId = userManager.GetUserId(User)!,
             ReceiptImagePath = storedImages[0].FileName, ReceiptImages = storedImages,
+            ReservationOrderListText = normalizedOrderList,
             Status = TransactionStatus.Draft, AiNeedsReview = true,
             CreatedAt = now, UpdatedAt = now
         };
@@ -101,9 +110,25 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
                 new ReceiptImageInput(new MemoryStream(image.Bytes, writable: false), image.ContentType)).ToList();
             try
             {
-                var (result, rawResponse) = await aiReceiptService.AnalyzeAsync(inputs, cancellationToken);
-                ApplyAiResult(transaction, result, rawResponse);
-                NormalizeCurrency(transaction);
+                if (normalizedOrderList is not null && OrderAssignmentAi is not null)
+                {
+                    var memberCandidates = await AvailableWorkspaceMemberCandidatesAsync();
+                    var (combined, rawResponse) = await OrderAssignmentAi.AnalyzeWithOrderListAsync(
+                        inputs, normalizedOrderList, memberCandidates, cancellationToken);
+                    ApplyAiResult(transaction, combined.Receipt, rawResponse);
+                    NormalizeCurrency(transaction);
+                    await db.SaveChangesAsync(cancellationToken);
+
+                    var plan = ReconciliationService.Reconcile(transaction.Items, combined.OrderList, memberCandidates);
+                    transaction.AutoAssignmentPlanJson = ReconciliationService.Serialize(plan);
+                    if (plan.Exceptions.Count > 0) transaction.AiNeedsReview = true;
+                }
+                else
+                {
+                    var (result, rawResponse) = await aiReceiptService.AnalyzeAsync(inputs, cancellationToken);
+                    ApplyAiResult(transaction, result, rawResponse);
+                    NormalizeCurrency(transaction);
+                }
             }
             finally
             {
@@ -112,7 +137,9 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
             log.Status = AiProcessingStatus.Succeeded;
             log.FinishedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(cancellationToken);
-            TempData["Success"] = Text("ReceiptReadSuccess", "Struk berhasil dibaca. Periksa hasil AI sebelum melanjutkan.");
+            TempData["Success"] = normalizedOrderList is not null && !string.IsNullOrWhiteSpace(transaction.AutoAssignmentPlanJson)
+                ? Text("ReceiptAndOrderListReadSuccess", "Struk dan daftar pesanan berhasil dibaca. Periksa hasil AI dan penugasan otomatis sebelum menyimpan.")
+                : Text("ReceiptReadSuccess", "Struk berhasil dibaca. Periksa hasil AI sebelum melanjutkan.");
         }
         catch (Exception exception) when (exception is AiServiceException or JsonException)
         {
@@ -230,8 +257,11 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
         {
             model.TransactionNumber = transaction.TransactionNumber;
             model.ReceiptImagePath = transaction.ReceiptImagePath;
+            model.ReceiptImageCount = StoredReceiptImages(transaction).Count;
             model.AiConfidence = transaction.AiConfidence;
             model.AiNeedsReview = transaction.AiNeedsReview;
+            model.ReservationOrderListText = transaction.ReservationOrderListText;
+            model.AutoAssignment = ReconciliationService.Deserialize(transaction.AutoAssignmentPlanJson);
             model.AvailableCurrencies = currencyCatalog?.GetAll() ?? [new CurrencyInfo("IDR", "Indonesian Rupiah", "Rp", 0)];
             return View(model);
         }
@@ -287,6 +317,18 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
             Operation = charge.Operation, SortOrder = index
         }).ToList();
         await db.SaveChangesAsync();
+
+        if (transaction.Participants.Count == 0 && !string.IsNullOrWhiteSpace(transaction.AutoAssignmentPlanJson))
+        {
+            var existingPlan = ReconciliationService.Deserialize(transaction.AutoAssignmentPlanJson);
+            if (existingPlan is not null)
+            {
+                var memberCandidates = await AvailableWorkspaceMemberCandidatesAsync();
+                var reconciled = ReconciliationService.ReconcileAfterReceiptEdit(existingPlan, transaction.Items, memberCandidates);
+                transaction.AutoAssignmentPlanJson = ReconciliationService.Serialize(reconciled);
+                await db.SaveChangesAsync();
+            }
+        }
         return RedirectToAction(nameof(Split), new { id = transaction.Id });
     }
 
@@ -427,6 +469,7 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
         }
         else transaction.AllocationPlanJson = null;
         transaction.SplitMethod = model.SplitMethod; transaction.Status = TransactionStatus.Unpaid;
+        transaction.AutoAssignmentPlanJson = null;
         transaction.UpdatedAt = DateTimeOffset.UtcNow;
         foreach (var participant in transaction.Participants.Where(x => x.AccountLink is not null))
             db.UserNotifications.Add(new UserNotification
@@ -474,36 +517,113 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
 
     private async Task<SplitTransactionViewModel> ToSplitViewModelAsync(BillTransaction transaction)
     {
+        var availableUsers = await AvailableParticipantUsersAsync();
+        var memberCandidates = ToWorkspaceMemberCandidates(availableUsers);
+        AutoAssignmentPlan? autoPlan = null;
+        if (transaction.Participants.Count == 0 && !string.IsNullOrWhiteSpace(transaction.AutoAssignmentPlanJson))
+        {
+            var parsed = ReconciliationService.Deserialize(transaction.AutoAssignmentPlanJson);
+            if (parsed is not null)
+                autoPlan = ReconciliationService.ReconcileAfterReceiptEdit(parsed, transaction.Items, memberCandidates);
+        }
+
+        List<ParticipantSelectionViewModel> initialParticipants;
+        string initialAssignmentsJson;
+        SplitMethod initialSplitMethod;
+
+        if (transaction.Participants.Count > 0)
+        {
+            initialParticipants = transaction.Participants.Select(participant => new ParticipantSelectionViewModel
+            {
+                ClientKey = participant.AccountLink is null ? $"guest:{participant.Id}" : $"user:{participant.AccountLink.UserId}",
+                UserId = participant.AccountLink?.UserId,
+                Name = participant.Name
+            }).ToList();
+            initialAssignmentsJson = BuildAssignmentsJson(transaction);
+            initialSplitMethod = transaction.SplitMethod;
+        }
+        else if (autoPlan is not null)
+        {
+            initialParticipants = autoPlan.Participants.Select(participant => new ParticipantSelectionViewModel
+            {
+                ClientKey = participant.ClientKey,
+                UserId = participant.UserId,
+                Name = participant.DisplayName
+            }).ToList();
+            initialAssignmentsJson = BuildAutoAssignmentsJson(autoPlan);
+            initialSplitMethod = autoPlan.HasItemAssignments ? SplitMethod.ByItem : SplitMethod.Equal;
+        }
+        else
+        {
+            initialParticipants = [];
+            initialAssignmentsJson = BuildAssignmentsJson(transaction);
+            initialSplitMethod = transaction.SplitMethod;
+        }
+
         var model = new SplitTransactionViewModel
         {
             TransactionId = transaction.Id,
             MerchantName = transaction.MerchantName,
             GrandTotal = transaction.GrandTotal,
-            SplitMethod = transaction.SplitMethod,
+            SplitMethod = initialSplitMethod,
             RequiresFoodPickup = transaction.RequiresFoodPickup,
-            ParticipantNames = string.Join(Environment.NewLine, transaction.Participants.Select(x => x.Name)),
-            ParticipantsJson = JsonSerializer.Serialize(transaction.Participants.Select((participant, index) => new ParticipantSelectionViewModel
-            {
-                ClientKey = participant.AccountLink is null ? $"guest:{participant.Id}" : $"user:{participant.AccountLink.UserId}",
-                UserId = participant.AccountLink?.UserId,
-                Name = participant.Name
-            }), ParticipantJsonOptions),
+            ParticipantNames = string.Join(Environment.NewLine, initialParticipants.Select(x => x.Name)),
+            ParticipantsJson = JsonSerializer.Serialize(initialParticipants, ParticipantJsonOptions),
             Items = transaction.Items.OrderBy(x => x.LineNumber).ToList(),
-            AssignmentsJson = BuildAssignmentsJson(transaction)
+            AssignmentsJson = initialAssignmentsJson,
+            ReservationOrderListText = transaction.ReservationOrderListText,
+            AutoAssignment = autoPlan,
+            PickupRotationEnabled = await FoodPickupRotationEnabledAsync(),
+            AvailableUsers = availableUsers
         };
-        model.PickupRotationEnabled = await FoodPickupRotationEnabledAsync();
-        model.AvailableUsers = await AvailableParticipantUsersAsync();
         return model;
     }
 
     private async Task PopulateSplitViewModelAsync(SplitTransactionViewModel model, BillTransaction transaction)
     {
+        var availableUsers = await AvailableParticipantUsersAsync();
         model.MerchantName = transaction.MerchantName;
         model.GrandTotal = transaction.GrandTotal;
         model.PickupRotationEnabled = await FoodPickupRotationEnabledAsync();
         model.Items = transaction.Items.OrderBy(x => x.LineNumber).ToList();
-        model.AvailableUsers = await AvailableParticipantUsersAsync();
+        model.AvailableUsers = availableUsers;
+        model.ReservationOrderListText = transaction.ReservationOrderListText;
+        if (transaction.Participants.Count == 0 && !string.IsNullOrWhiteSpace(transaction.AutoAssignmentPlanJson))
+        {
+            var parsed = ReconciliationService.Deserialize(transaction.AutoAssignmentPlanJson);
+            if (parsed is not null)
+                model.AutoAssignment = ReconciliationService.ReconcileAfterReceiptEdit(parsed, transaction.Items, ToWorkspaceMemberCandidates(availableUsers));
+        }
     }
+
+    private async Task<List<WorkspaceMemberCandidate>> AvailableWorkspaceMemberCandidatesAsync()
+        => ToWorkspaceMemberCandidates(await AvailableParticipantUsersAsync());
+
+    private static List<WorkspaceMemberCandidate> ToWorkspaceMemberCandidates(IReadOnlyList<ApplicationUser> users)
+        => users.Select(x => new WorkspaceMemberCandidate(
+            x.Id,
+            string.IsNullOrWhiteSpace(x.DisplayName) ? (x.UserName ?? x.Id) : x.DisplayName,
+            x.UserName ?? x.Id,
+            x.Email)).ToList();
+
+    private static string BuildAutoAssignmentsJson(AutoAssignmentPlan plan)
+    {
+        if (plan.IsNamesOnly || plan.ItemGroups.Count == 0) return "{}";
+        var payload = plan.ItemGroups.ToDictionary(
+            kvp => kvp.Key.ToString(),
+            kvp => (object)new
+            {
+                groups = kvp.Value.Select(group => new
+                {
+                    quantity = group.Quantity,
+                    participants = group.ParticipantKeys.ToArray()
+                }).ToArray()
+            });
+        return JsonSerializer.Serialize(payload, ParticipantJsonOptions);
+    }
+
+    private static string? NormalizeOrderListText(string? value)
+        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private async Task<List<ApplicationUser>> AvailableParticipantUsersAsync()
     {
@@ -662,7 +782,8 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
             .Include(x => x.Participants).ThenInclude(x => x.ItemAllocations)
             .Include(x => x.Participants).ThenInclude(x => x.GuestAccessLinks)
             .Include(x => x.Participants).ThenInclude(x => x.PaymentApprovals)
-            .Include(x => x.GuestTransactionAccessLinks).SingleOrDefaultAsync(x => x.Id == id);
+            .Include(x => x.GuestTransactionAccessLinks)
+            .Include(x => x.MismatchReports).SingleOrDefaultAsync(x => x.Id == id);
         if (transaction is null) return NotFound();
         var participantBreakdowns = calculator.BuildParticipantBreakdowns(transaction)
             .ToDictionary(x => x.ParticipantId);
@@ -672,8 +793,32 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
             PickupAssignment = transaction.PickupAssignment,
             PointHistory = this.Paginate(await new FoodPickupPointsService(db).HistoryAsync([id]), "pointHistoryPage"),
             PickupHistory = transaction.PickupDrawHistories.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).ToList(),
-            Charges = ToChargeViewModels(transaction), ParticipantBreakdowns = participantBreakdowns
+            Charges = ToChargeViewModels(transaction), ParticipantBreakdowns = participantBreakdowns,
+            MismatchReports = transaction.MismatchReports
+                .OrderBy(x => x.IsResolved)
+                .ThenByDescending(x => x.CreatedAt)
+                .ThenByDescending(x => x.Id)
+                .ToList()
         });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResolveMismatchReport(long id, long transactionId, CancellationToken cancellationToken)
+    {
+        if (!await ManageableTransaction(transactionId).AnyAsync(cancellationToken))
+            return NotFound();
+        var report = await db.BillMismatchReports
+            .SingleOrDefaultAsync(x => x.Id == id && x.TransactionId == transactionId, cancellationToken);
+        if (report is null) return NotFound();
+        if (!report.IsResolved)
+        {
+            report.IsResolved = true;
+            report.ResolvedAt = DateTimeOffset.UtcNow;
+            report.ResolvedByUserId = userManager.GetUserId(User);
+            await db.SaveChangesAsync(cancellationToken);
+            TempData["Success"] = Text("MismatchReportResolved", "Laporan ketidaksesuaian ditandai selesai.");
+        }
+        return RedirectToAction(nameof(Details), new { id = transactionId });
     }
 
     [HttpGet]
@@ -820,13 +965,36 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
             new ReceiptImageInput(System.IO.File.OpenRead(image.Path), image.ContentType)).ToList();
         try
         {
-            var (result, rawResponse) = await aiReceiptService.AnalyzeAsync(inputs, cancellationToken);
-            db.TransactionItems.RemoveRange(transaction.Items);
-            db.TransactionCharges.RemoveRange(transaction.Charges);
-            transaction.Items = [];
-            transaction.Charges = [];
-            ApplyAiResult(transaction, result, rawResponse);
-            NormalizeCurrency(transaction);
+            var normalizedOrderList = NormalizeOrderListText(transaction.ReservationOrderListText);
+            if (normalizedOrderList is not null && OrderAssignmentAi is not null)
+            {
+                var memberCandidates = await AvailableWorkspaceMemberCandidatesAsync();
+                var (combined, rawResponse) = await OrderAssignmentAi.AnalyzeWithOrderListAsync(
+                    inputs, normalizedOrderList, memberCandidates, cancellationToken);
+                db.TransactionItems.RemoveRange(transaction.Items);
+                db.TransactionCharges.RemoveRange(transaction.Charges);
+                transaction.Items = [];
+                transaction.Charges = [];
+                transaction.AutoAssignmentPlanJson = null;
+                ApplyAiResult(transaction, combined.Receipt, rawResponse);
+                NormalizeCurrency(transaction);
+                await db.SaveChangesAsync(cancellationToken);
+
+                var plan = ReconciliationService.Reconcile(transaction.Items, combined.OrderList, memberCandidates);
+                transaction.AutoAssignmentPlanJson = ReconciliationService.Serialize(plan);
+                if (plan.Exceptions.Count > 0) transaction.AiNeedsReview = true;
+            }
+            else
+            {
+                var (result, rawResponse) = await aiReceiptService.AnalyzeAsync(inputs, cancellationToken);
+                db.TransactionItems.RemoveRange(transaction.Items);
+                db.TransactionCharges.RemoveRange(transaction.Charges);
+                transaction.Items = [];
+                transaction.Charges = [];
+                transaction.AutoAssignmentPlanJson = null;
+                ApplyAiResult(transaction, result, rawResponse);
+                NormalizeCurrency(transaction);
+            }
             log.Status = AiProcessingStatus.Succeeded;
             log.FinishedAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(cancellationToken);
@@ -846,6 +1014,102 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
             foreach (var input in inputs) await input.Stream.DisposeAsync();
         }
         return RedirectToAction(nameof(Review), new { id });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ReprocessOrderList(long id, string? orderListText, string? returnAction, CancellationToken cancellationToken)
+    {
+        var transaction = await ManageableTransaction(id)
+            .Include(x => x.Items)
+            .Include(x => x.Participants).ThenInclude(x => x.PaymentApprovals)
+            .Include(x => x.Participants).ThenInclude(x => x.PaymentHistories)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (transaction is null) return NotFound();
+
+        var targetAction = string.Equals(returnAction, nameof(Review), StringComparison.OrdinalIgnoreCase)
+            ? nameof(Review)
+            : nameof(Split);
+
+        if (!TransactionEditPolicy.Evaluate(transaction).Allowed)
+        {
+            TempData["Error"] = Text("EditLocked", "Transaksi tidak dapat diedit setelah aktivitas pembayaran dimulai.");
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        if (transaction.Participants.Count > 0)
+        {
+            TempData["Error"] = Text("OrderListReprocessSavedSplitBlocked", "Pembagian sudah disimpan. Ubah peserta atau penugasan langsung pada layar Pembagian.");
+            return RedirectToAction(nameof(Split), new { id });
+        }
+
+        var normalizedOrderList = NormalizeOrderListText(orderListText);
+        if (normalizedOrderList is not null && normalizedOrderList.Length > MaxOrderListLength)
+        {
+            TempData["Error"] = Text("OrderListTooLong", "Daftar reservasi/pesanan terlalu panjang (maksimal 20.000 karakter).");
+            return RedirectToAction(targetAction, new { id });
+        }
+
+        transaction.ReservationOrderListText = normalizedOrderList;
+        transaction.UpdatedAt = DateTimeOffset.UtcNow;
+
+        if (normalizedOrderList is null)
+        {
+            transaction.AutoAssignmentPlanJson = null;
+            await db.SaveChangesAsync(cancellationToken);
+            TempData["Success"] = Text("OrderListCleared", "Daftar reservasi/pesanan dihapus. Anda dapat membagi item secara manual.");
+            return RedirectToAction(targetAction, new { id });
+        }
+
+        if (transaction.Items.Count == 0)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            TempData["Error"] = Text("OrderListNeedsReceiptItems", "Tambahkan atau ekstrak item struk terlebih dahulu sebelum mencocokkan daftar pesanan.");
+            return RedirectToAction(nameof(Review), new { id });
+        }
+
+        if (OrderAssignmentAi is null)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            TempData["Error"] = Text("OrderListAiUnavailable", "Layanan pencocokan AI tidak tersedia saat ini.");
+            return RedirectToAction(targetAction, new { id });
+        }
+
+        var receiptSnapshot = new ReceiptAiResult
+        {
+            SchemaVersion = "2.0",
+            MerchantName = transaction.MerchantName,
+            TransactionDate = transaction.TransactionDate?.ToString("yyyy-MM-dd"),
+            Currency = transaction.CurrencyCode,
+            Subtotal = transaction.Subtotal,
+            GrandTotal = transaction.GrandTotal,
+            Items = transaction.Items.OrderBy(x => x.LineNumber).Select(x => new ReceiptItemAiResult
+            {
+                LineNumber = x.LineNumber,
+                Name = x.Name,
+                Quantity = x.Quantity,
+                UnitPrice = x.UnitPrice,
+                TotalPrice = x.TotalPrice,
+                Confidence = x.Confidence
+            }).ToList()
+        };
+
+        try
+        {
+            var memberCandidates = await AvailableWorkspaceMemberCandidatesAsync();
+            var (orderResult, _) = await OrderAssignmentAi.AnalyzeOrderListForReceiptAsync(
+                receiptSnapshot, normalizedOrderList, memberCandidates, cancellationToken);
+            var plan = ReconciliationService.Reconcile(transaction.Items, orderResult, memberCandidates);
+            transaction.AutoAssignmentPlanJson = ReconciliationService.Serialize(plan);
+            await db.SaveChangesAsync(cancellationToken);
+            TempData["Success"] = Text("OrderListReprocessedSuccess", "Daftar pesanan berhasil dicocokkan ulang tanpa menduplikasi peserta atau penugasan.");
+        }
+        catch (Exception exception) when (exception is AiServiceException or JsonException)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            TempData["Error"] = Text("OrderListReprocessFailed", $"Pencocokan daftar pesanan gagal: {exception.Message} Anda tetap dapat mengatur pembagian secara manual.", exception.Message);
+        }
+
+        return RedirectToAction(targetAction, new { id });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -1084,7 +1348,7 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
         else transaction.CurrencyCode = code!;
     }
 
-    private static ReviewTransactionViewModel ToReviewViewModel(BillTransaction transaction) => new()
+    private ReviewTransactionViewModel ToReviewViewModel(BillTransaction transaction) => new()
     {
         Id = transaction.Id, TransactionNumber = transaction.TransactionNumber, ReceiptImagePath = transaction.ReceiptImagePath,
         ReceiptImageCount = StoredReceiptImages(transaction).Count,
@@ -1100,6 +1364,8 @@ public sealed class TransactionsController(ApplicationDbContext db, UserManager<
         ExchangeRateManualNote = transaction.ExchangeRateManualNote,
         AiConfidence = transaction.AiConfidence, AiNeedsReview = transaction.AiNeedsReview,
         Warnings = string.IsNullOrWhiteSpace(transaction.AiWarningsJson) ? [] : JsonSerializer.Deserialize<List<string>>(transaction.AiWarningsJson) ?? [],
+        ReservationOrderListText = transaction.ReservationOrderListText,
+        AutoAssignment = ReconciliationService.Deserialize(transaction.AutoAssignmentPlanJson),
         Items = transaction.Items.OrderBy(x => x.LineNumber).Select(x => new ReviewItemViewModel
         {
             Id = x.Id, LineNumber = x.LineNumber, Name = x.Name,

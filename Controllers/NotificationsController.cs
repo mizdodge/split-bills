@@ -23,6 +23,7 @@ public sealed class NotificationsController(
             .Include(x => x.Participant).ThenInclude(x => x!.Transaction)
             .Include(x => x.PaymentApproval)
             .Include(x => x.ConsolidatedPaymentRequest).ThenInclude(x => x!.MemberUser)
+            .Include(x => x.BillMismatchReport).ThenInclude(x => x!.Transaction)
             .ToListAsync(cancellationToken);
         notifications = this.Paginate(notifications.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id));
         WebPushStatusViewModel? pushStatus = null;
@@ -44,8 +45,8 @@ public sealed class NotificationsController(
             Notifications = notifications.Select(x => new NotificationRowViewModel
             {
                 Id = x.Id, Type = x.Type, IsRead = x.IsRead, CreatedAt = x.CreatedAt,
-                MerchantName = x.Participant?.Transaction?.MerchantName ?? string.Empty,
-                TransactionNumber = x.Participant?.Transaction?.TransactionNumber ?? string.Empty,
+                MerchantName = x.Participant?.Transaction?.MerchantName ?? x.BillMismatchReport?.Transaction?.MerchantName ?? string.Empty,
+                TransactionNumber = x.Participant?.Transaction?.TransactionNumber ?? x.BillMismatchReport?.Transaction?.TransactionNumber ?? string.Empty,
                 Amount = x.Participant?.Amount ?? 0,
                 ParticipantId = x.ParticipantId, PaymentApprovalId = x.PaymentApprovalId,
                 RejectionReason = x.PaymentApproval?.Note,
@@ -58,7 +59,10 @@ public sealed class NotificationsController(
                     ?? x.ConsolidatedPaymentRequest?.AiExtractedAmount,
                 ConsolidatedCurrency = x.ConsolidatedPaymentRequest?.CurrencyCode,
                 ConsolidatedRejectionReason = x.ConsolidatedPaymentRequest?.RejectionReason,
-                ConsolidatedType = x.ConsolidatedPaymentRequest?.PaymentType
+                ConsolidatedType = x.ConsolidatedPaymentRequest?.PaymentType,
+                MismatchTransactionId = x.BillMismatchReport?.TransactionId,
+                MismatchReporterName = x.BillMismatchReport?.ReporterName,
+                MismatchMessage = x.BillMismatchReport?.Message
             }).ToList()
         });
     }

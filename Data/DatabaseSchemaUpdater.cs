@@ -391,6 +391,10 @@ public static class DatabaseSchemaUpdater
                 await ExecuteAsync(db, "ALTER TABLE \"PaymentHistories\" ADD COLUMN \"Note\" TEXT NULL;", cancellationToken);
             if (!await HasColumnAsync(db, "Transactions", "AllocationPlanJson", cancellationToken))
                 await ExecuteAsync(db, "ALTER TABLE \"Transactions\" ADD COLUMN \"AllocationPlanJson\" TEXT NULL;", cancellationToken);
+            if (!await HasColumnAsync(db, "Transactions", "ReservationOrderListText", cancellationToken))
+                await ExecuteAsync(db, "ALTER TABLE \"Transactions\" ADD COLUMN \"ReservationOrderListText\" TEXT NULL;", cancellationToken);
+            if (!await HasColumnAsync(db, "Transactions", "AutoAssignmentPlanJson", cancellationToken))
+                await ExecuteAsync(db, "ALTER TABLE \"Transactions\" ADD COLUMN \"AutoAssignmentPlanJson\" TEXT NULL;", cancellationToken);
             if (!await HasColumnAsync(db, "Transactions", "NotificationBaseUrl", cancellationToken))
                 await ExecuteAsync(db, "ALTER TABLE \"Transactions\" ADD COLUMN \"NotificationBaseUrl\" TEXT NULL;", cancellationToken);
             if (!await HasColumnAsync(db, "Transactions", "RequiresFoodPickup", cancellationToken))
@@ -524,6 +528,30 @@ public static class DatabaseSchemaUpdater
             if (!await HasColumnAsync(db, "UserNotifications", "ConsolidatedPaymentRequestId", cancellationToken))
                 await ExecuteAsync(db, "ALTER TABLE \"UserNotifications\" ADD COLUMN \"ConsolidatedPaymentRequestId\" INTEGER NULL;", cancellationToken);
             await ExecuteAsync(db, "CREATE INDEX IF NOT EXISTS \"IX_UserNotifications_ConsolidatedPaymentRequestId\" ON \"UserNotifications\" (\"ConsolidatedPaymentRequestId\");", cancellationToken);
+
+            await ExecuteAsync(db, """
+                CREATE TABLE IF NOT EXISTS "BillMismatchReports" (
+                    "Id" INTEGER NOT NULL CONSTRAINT "PK_BillMismatchReports" PRIMARY KEY AUTOINCREMENT,
+                    "TransactionId" INTEGER NOT NULL,
+                    "ParticipantId" INTEGER NULL,
+                    "ReporterName" TEXT NOT NULL,
+                    "Message" TEXT NOT NULL,
+                    "IsResolved" INTEGER NOT NULL DEFAULT 0,
+                    "ResolvedAt" TEXT NULL,
+                    "ResolvedByUserId" TEXT NULL,
+                    "CreatedAt" TEXT NOT NULL,
+                    CONSTRAINT "FK_BillMismatchReports_Transactions_TransactionId"
+                        FOREIGN KEY ("TransactionId") REFERENCES "Transactions" ("Id") ON DELETE CASCADE,
+                    CONSTRAINT "FK_BillMismatchReports_TransactionParticipants_ParticipantId"
+                        FOREIGN KEY ("ParticipantId") REFERENCES "TransactionParticipants" ("Id") ON DELETE SET NULL
+                );
+                CREATE INDEX IF NOT EXISTS "IX_BillMismatchReports_TransactionId_IsResolved_CreatedAt"
+                    ON "BillMismatchReports" ("TransactionId", "IsResolved", "CreatedAt");
+                """, cancellationToken);
+
+            if (!await HasColumnAsync(db, "UserNotifications", "BillMismatchReportId", cancellationToken))
+                await ExecuteAsync(db, "ALTER TABLE \"UserNotifications\" ADD COLUMN \"BillMismatchReportId\" INTEGER NULL;", cancellationToken);
+            await ExecuteAsync(db, "CREATE INDEX IF NOT EXISTS \"IX_UserNotifications_BillMismatchReportId\" ON \"UserNotifications\" (\"BillMismatchReportId\");", cancellationToken);
 
             await ExecuteAsync(db, """
                 CREATE TABLE IF NOT EXISTS "WebPushConfigurations" (

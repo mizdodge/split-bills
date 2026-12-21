@@ -223,13 +223,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const controls = document.createElement("div"); controls.className = "allocation-group-controls";
     const qtyLabel = document.createElement("label"); qtyLabel.className = "group-quantity"; qtyLabel.textContent = "Quantity";
     const qty = document.createElement("input"); qty.type = "number"; qty.min = "1"; qty.step = "1"; qty.inputMode = "numeric"; qty.max = item.dataset.itemQuantity; qty.value = group.quantity > 0 ? group.quantity : 1; qty.setAttribute("aria-label", `Quantity ${groupIndex + 1}`);
-    qty.addEventListener("input", () => { group.quantity = Math.max(0, Math.floor(Number(qty.value) || 0)); updateAssignmentItem(item); });
+    qty.addEventListener("input", () => { group.quantity = Math.max(0, Math.floor(Number(qty.value) || 0)); item.dataset.autoFlagged = "false"; updateAssignmentItem(item); });
     qtyLabel.appendChild(qty); controls.appendChild(qtyLabel); card.appendChild(controls);
     const participantHolder = document.createElement("div"); participantHolder.className = "group-participants";
     participants.forEach(participant => {
       const label = document.createElement("label"); label.className = "person-check group-person";
       const input = document.createElement("input"); input.type = "checkbox"; input.value = participant.clientKey; input.checked = group.participants.includes(participant.clientKey);
-      input.addEventListener("change", () => { if (input.checked) group.participants.push(participant.clientKey); else group.participants = group.participants.filter(key => key !== participant.clientKey); updateAssignmentItem(item); });
+      input.addEventListener("change", () => { if (input.checked) group.participants.push(participant.clientKey); else group.participants = group.participants.filter(key => key !== participant.clientKey); item.dataset.autoFlagged = "false"; updateAssignmentItem(item); });
       label.append(input, document.createTextNode(participant.name)); participantHolder.appendChild(label);
     });
     card.appendChild(participantHolder);
@@ -255,7 +255,70 @@ document.addEventListener("DOMContentLoaded", () => {
     item.classList.toggle("assignment-invalid", groups.length === 0 || groups.some(group => group.quantity <= 0 || group.participants.length === 0) || groups.reduce((sum, group) => sum + (Number(group.quantity) || 0), 0) !== itemQuantity);
     const holder = item.querySelector(".assignment-groups"); if (holder) holder.replaceChildren(...groups.map((group, index) => renderGroup(item, group, index)));
     const add = item.querySelector("[data-add-group]"); if (add) { add.disabled = assigned >= itemQuantity; add.title = add.disabled ? (locale.incomplete || "Reduce another group first") : ""; }
+    syncAssignmentFilterCounts();
   };
+  let currentAssignmentFilter = assignmentArea?.dataset.defaultFilter || "all";
+  const applyAssignmentFilter = mode => {
+    currentAssignmentFilter = mode === "unresolved" ? "unresolved" : "all";
+    document.querySelectorAll("[data-assignment-filter]").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.assignmentFilter === currentAssignmentFilter);
+    });
+    assignmentItems.forEach(item => {
+      const isUnresolved = item.classList.contains("assignment-invalid") || item.dataset.autoFlagged === "true";
+      item.hidden = currentAssignmentFilter === "unresolved" && !isUnresolved;
+    });
+  };
+  const syncAssignmentFilterCounts = () => {
+    const countEl = document.querySelector("[data-unresolved-count]");
+    if (!countEl) return;
+    const unresolvedCount = assignmentItems.filter(item => item.classList.contains("assignment-invalid") || item.dataset.autoFlagged === "true").length;
+    countEl.textContent = String(unresolvedCount);
+  };
+  document.querySelectorAll("[data-assignment-filter]").forEach(button => {
+    button.addEventListener("click", () => applyAssignmentFilter(button.dataset.assignmentFilter));
+  });
+  document.querySelectorAll("[data-jump-to-item]").forEach(button => {
+    button.addEventListener("click", () => {
+      const itemId = button.dataset.jumpToItem;
+      const target = document.getElementById(`assignment-item-${itemId}`);
+      if (!target) return;
+      const byItemRadio = splitForm?.querySelector('input[name="SplitMethod"][value="ByItem"]');
+      if (byItemRadio && !byItemRadio.checked) { byItemRadio.checked = true; toggleAssignmentArea(); }
+      if (target.hidden) applyAssignmentFilter("all");
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      target.classList.add("assignment-jump-highlight");
+      setTimeout(() => target.classList.remove("assignment-jump-highlight"), 1800);
+    });
+  });
+  document.querySelectorAll("[data-swap-participant-from]").forEach(button => {
+    button.addEventListener("click", () => {
+      const fromKey = button.dataset.swapParticipantFrom;
+      const userId = button.dataset.swapUserId;
+      const userName = button.dataset.swapUserName;
+      if (!fromKey || !userId || !userName) return;
+      const newKey = `user:${userId}`;
+      const existingMember = participants.find(p => p.clientKey === newKey);
+      const sourceIndex = participants.findIndex(p => p.clientKey === fromKey);
+      if (sourceIndex === -1) return;
+      if (existingMember) {
+        participants.splice(sourceIndex, 1);
+      } else {
+        participants[sourceIndex] = { clientKey: newKey, userId, name: userName };
+      }
+      Object.values(groupsByItem).forEach(groups => groups.forEach(group => {
+        if (group.participants.includes(fromKey)) {
+          group.participants = [...new Set(group.participants.map(k => k === fromKey ? newKey : k))];
+        }
+      }));
+      const exceptionRow = button.closest(".auto-exception-item");
+      if (exceptionRow) {
+        exceptionRow.classList.add("is-resolved");
+        const actions = exceptionRow.querySelector(".auto-exception-actions");
+        if (actions) actions.textContent = text(locale.linkedNotice || "Linked to {0}", userName);
+      }
+      syncParticipants(); renderAssignments();
+    });
+  });
   const renderAssignments = () => {
     if (!splitForm) return;
     renderParticipants(); syncParticipants();
@@ -290,6 +353,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (remaining > 0) { groups.push({ quantity: remaining, participants: [] }); renderAssignments(); }
   });
   renderAssignments();
+  if (document.getElementById("assignment-filter-bar")) applyAssignmentFilter(currentAssignmentFilter);
   splitForm?.addEventListener("submit", event => {
     syncParticipants();
     if (!participants.length) { event.preventDefault(); window.alert(t.chooseParticipant || "Choose at least one participant."); return; }

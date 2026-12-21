@@ -1,8 +1,33 @@
 @model GuestBillViewModel
 @{ ViewData["Title"] = L["WholeTransaction"]; var money = Model.CurrencyCode == "IDR" ? "Rp" : Model.CurrencyCode; }
 <div class="page-heading compact"><div><span class="eyebrow">SplitBill · @L["GuestAccess"]</span><h1>@Model.MerchantName</h1><p>@Model.TransactionNumber · @(Model.TransactionDate?.ToString("dd MMMM yyyy") ?? "-")</p></div><span class="status large @Model.Status.ToString().ToLowerInvariant()">@L[Model.Status.ToString()]</span></div>
+@if (TempData["GuestSuccess"] is string guestSuccess) { <div class="alert alert-success app-alert" role="alert">✓ @guestSuccess</div> }
+@if (TempData["GuestError"] is string guestError) { <div class="alert alert-danger app-alert" role="alert">! @guestError</div> }
 <div class="guest-nav">@if (Model.HasPersonalView) { <a href="/g/my-bill/@Uri.EscapeDataString(Model.Token)">@L["MyBill"]</a> }<a class="active" href="/g/transaction/@Uri.EscapeDataString(Model.Token)">@L["WholeTransaction"]</a></div>
 <section class="content-card guest-card"><div class="section-head"><div><h2>@L["WholeTransaction"]</h2><p>@L["GuestReadOnlyHint"]</p></div><strong>@money @Model.GrandTotal.ToString("N2")</strong></div>
 @foreach(var participant in Model.Participants){<article class="guest-participant"><div class="guest-participant-head"><strong>@participant.Name</strong><strong>@money @participant.Amount.ToString("N2")</strong></div><span class="status @participant.PaymentStatus.ToString().ToLowerInvariant()">@L[participant.PaymentStatus.ToString()]</span>@foreach(var item in participant.Items){<div class="guest-line"><span>@item.Name <small>× @item.Quantity.ToString("0.##")</small></span><strong>@money @item.Amount.ToString("N2")</strong></div>}</article>}
 <div class="guest-total"><span>@L["Subtotal"]</span><strong>@money @Model.Subtotal.ToString("N2")</strong></div><div class="guest-line"><span>@L["Discount"]</span><strong>- @money @Model.Discount.ToString("N2")</strong></div><div class="guest-line"><span>@L["Tax"]</span><strong>+ @money @Model.Tax.ToString("N2")</strong></div><div class="guest-line"><span>@L["ServiceCharge"]</span><strong>+ @money @Model.ServiceCharge.ToString("N2")</strong></div><div class="guest-total"><span>@L["Total"]</span><strong>@money @Model.GrandTotal.ToString("N2")</strong></div></section>
-@if(Model.ReceiptImageUrls.Count > 0){<section class="content-card"><div class="section-head"><h2>@L["ReceiptPhotos"]</h2></div><div class="guest-gallery">@foreach(var url in Model.ReceiptImageUrls){<button type="button" data-receipt-viewer data-receipt-url="@url"><img src="@url" alt="@L["ReceiptPhotos"]" loading="lazy" /></button>}</div></section>}
+@if (Model.CanReportMismatch)
+{
+    <details class="content-card guest-mismatch-card mt-3">
+        <summary>@L["ReportMismatchAction"]</summary>
+        <p class="order-list-helper mt-2">@L["ReportMismatchHint"]</p>
+        <form method="post" action="/g/report-mismatch/@Uri.EscapeDataString(Model.Token)" class="mt-2">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="returnView" value="transaction" />
+            @if (Model.IsTransactionToken)
+            {
+                <div class="form-group mb-2">
+                    <label for="guest-mismatch-name">@L["YourNameOptional"]</label>
+                    <input id="guest-mismatch-name" name="reporterName" class="form-control" maxlength="100" placeholder='@L["GuestPlaceholder"]' />
+                </div>
+            }
+            <div class="form-group mb-2">
+                <label for="guest-mismatch-message">@L["ReportMismatchMessageLabel"]</label>
+                <textarea id="guest-mismatch-message" name="message" class="form-control" rows="3" minlength="5" maxlength="500" required placeholder='@L["ReportMismatchPlaceholder"]'></textarea>
+            </div>
+            <button type="submit" class="btn btn-soft btn-sm">@L["SendMismatchReport"]</button>
+        </form>
+    </details>
+}
+@if(Model.ReceiptImageUrls.Count > 0){<section class="content-card mt-3"><div class="section-head"><h2>@L["ReceiptPhotos"]</h2></div><div class="guest-gallery">@foreach(var url in Model.ReceiptImageUrls){<button type="button" data-receipt-viewer data-receipt-url="@url"><img src="@url" alt="@L["ReceiptPhotos"]" loading="lazy" /></button>}</div></section>}

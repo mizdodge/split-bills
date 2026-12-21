@@ -9,6 +9,7 @@ namespace Splitbill.ViewModels;
 public sealed class UploadReceiptViewModel
 {
     public List<IFormFile> ReceiptImages { get; set; } = [];
+    [MaxLength(20000)] public string? OrderListText { get; set; }
 }
 
 public sealed class ReviewTransactionViewModel
@@ -36,6 +37,8 @@ public sealed class ReviewTransactionViewModel
     [BindNever, ValidateNever] public decimal AiConfidence { get; set; }
     [BindNever, ValidateNever] public bool AiNeedsReview { get; set; }
     [BindNever, ValidateNever] public List<string> Warnings { get; set; } = [];
+    [BindNever, ValidateNever] public string? ReservationOrderListText { get; set; }
+    [BindNever, ValidateNever] public AutoAssignmentPlan? AutoAssignment { get; set; }
     public List<ReviewItemViewModel> Items { get; set; } = [];
     public List<ReviewChargeViewModel> Charges { get; set; } = [];
 }
@@ -78,6 +81,8 @@ public sealed class SplitTransactionViewModel
     public string AssignmentsJson { get; set; } = "{}";
     [BindNever, ValidateNever] public List<TransactionItem> Items { get; set; } = [];
     [BindNever, ValidateNever] public List<ApplicationUser> AvailableUsers { get; set; } = [];
+    [BindNever, ValidateNever] public string? ReservationOrderListText { get; set; }
+    [BindNever, ValidateNever] public AutoAssignmentPlan? AutoAssignment { get; set; }
 }
 
 public sealed class ParticipantSelectionViewModel
@@ -102,4 +107,5 @@ public sealed class TransactionDetailsViewModel
     public List<ReviewChargeViewModel> Charges { get; set; } = [];
     public IReadOnlyDictionary<long, ParticipantBillBreakdown> ParticipantBreakdowns { get; set; } =
         new Dictionary<long, ParticipantBillBreakdown>();
+    public List<BillMismatchReport> MismatchReports { get; set; } = [];
 }

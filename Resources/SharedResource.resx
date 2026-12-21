@@ -1076,7 +1076,7 @@
     <value>Jalankan script dari server dengan backup App_Data terlebih dahulu. Mode migration menghapus secret machine-bound dan memaksa input ulang.</value>
   </data>
   <data name="RestoreStaged" xml:space="preserve">
-    <value>Backup {0} valid dan berisi {1} file. Lanjutkan dengan restore-splitbill.ps1 di server.</value>
+    <value>Backup {0} valid dan berisi {1} file. Lanjutkan dengan perintah restore yang tertera di halaman System Tools.</value>
   </data>
   <data name="RestoreInvalid" xml:space="preserve">
     <value>Backup tidak valid: {0}</value>
@@ -2520,4 +2520,71 @@ Alasan: {3}
 
 Buka My bills untuk memeriksa rincian dan mengunggah ulang bukti yang sesuai.</value></data>
   <data name="SharePointOpenMyBills" xml:space="preserve"><value>Buka My bills</value></data>
+  <data name="Optional" xml:space="preserve"><value>Opsional</value></data>
+  <data name="OrderListLabel" xml:space="preserve"><value>Daftar Reservasi / Pesanan</value></data>
+  <data name="OrderListHelper" xml:space="preserve"><value>Sudah punya daftar peserta dan pesanannya? Tempel di sini untuk membagi item struk secara otomatis.</value></data>
+  <data name="OrderListPlaceholder" xml:space="preserve"><value>Contoh:
+1. Mizan - Nasi Goreng 1, Es Teh 1
+2. Dimas - Chicken Steak 1
+3. Rina - Nasi Goreng 2, Lemon Tea 1
+4. Budi - Es Teh 1</value></data>
+  <data name="OrderListFormatHint" xml:space="preserve"><value>Mendukung teks dari WhatsApp, catatan, atau Excel. Harga dan total tetap mengacu pada struk.</value></data>
+  <data name="OrderListTip" xml:space="preserve"><value>Tempel daftar pesanan WhatsApp/Excel (opsional) agar peserta &amp; item terisi otomatis untuk grup besar.</value></data>
+  <data name="OrderListTooLong" xml:space="preserve"><value>Daftar reservasi/pesanan terlalu panjang (maksimal 20.000 karakter).</value></data>
+  <data name="ReceiptAndOrderListReadSuccess" xml:space="preserve"><value>Struk dan daftar pesanan berhasil dibaca. Periksa hasil AI dan penugasan otomatis sebelum menyimpan.</value></data>
+  <data name="OrderListAttachedTitle" xml:space="preserve"><value>Daftar reservasi/pesanan disertakan</value></data>
+  <data name="OrderListReviewSummary" xml:space="preserve"><value>{0} peserta terdeteksi · {1}/{2} item struk terbagi otomatis · {3} catatan perlu ditinjau di Langkah 3.</value></data>
+  <data name="OrderListSavedForRetry" xml:space="preserve"><value>Daftar pesanan tetap tersimpan dan akan ikut diproses saat AI dijalankan ulang.</value></data>
+  <data name="AutoAssignmentReviewInStep3" xml:space="preserve"><value>Ditinjau di Langkah 3</value></data>
+  <data name="ViewPastedOrderList" xml:space="preserve"><value>Lihat daftar pesanan yang ditempel</value></data>
+  <data name="AutoAssignmentReviewTitle" xml:space="preserve"><value>Hasil Penugasan Otomatis AI</value></data>
+  <data name="AutoAssignmentCanEditHint" xml:space="preserve"><value>Penugasan otomatis ini masih berupa draf dan dapat Anda ubah atau perbaiki sebelum disimpan.</value></data>
+  <data name="AutoAssignmentNeedsReviewCount" xml:space="preserve"><value>{0} perlu ditinjau</value></data>
+  <data name="AutoAssignmentAllClear" xml:space="preserve"><value>Semua item terbagi</value></data>
+  <data name="AutoAssignmentSummaryParticipants" xml:space="preserve"><value>{0} peserta ({1} akun, {2} tamu)</value></data>
+  <data name="AutoAssignmentNamesOnlyBadge" xml:space="preserve"><value>Hanya nama peserta</value></data>
+  <data name="AutoAssignmentNamesOnlyHint" xml:space="preserve"><value>Daftar hanya berisi nama tanpa rincian pesanan. Peserta sudah diisi tanpa mengarang penugasan item.</value></data>
+  <data name="AutoAssignmentSummaryItems" xml:space="preserve"><value>{0}/{1} item struk terbagi penuh</value></data>
+  <data name="AutoAssignmentExceptionsHeading" xml:space="preserve"><value>Pengecualian &amp; hal yang perlu ditinjau</value></data>
+  <data name="AutoException_UnmatchedOrder" xml:space="preserve"><value>Tidak ada di struk</value></data>
+  <data name="AutoException_UnassignedReceiptItem" xml:space="preserve"><value>Item belum terbagi</value></data>
+  <data name="AutoException_UnassignedReceiptQuantity" xml:space="preserve"><value>Sisa jumlah belum terbagi</value></data>
+  <data name="AutoException_OverAllocatedReceiptQuantity" xml:space="preserve"><value>Jumlah melebihi struk</value></data>
+  <data name="AutoException_AmbiguousItem" xml:space="preserve"><value>Item/varian ambigu</value></data>
+  <data name="AutoException_AmbiguousParticipantIdentity" xml:space="preserve"><value>Identitas peserta ambigu</value></data>
+  <data name="LinkToMember" xml:space="preserve"><value>Hubungkan ke {0} (@{1})</value></data>
+  <data name="LinkedMemberNotice" xml:space="preserve"><value>Terhubung ke {0}</value></data>
+  <data name="JumpToItem" xml:space="preserve"><value>Lihat item</value></data>
+  <data name="FilterItems" xml:space="preserve"><value>Filter item struk</value></data>
+  <data name="FilterNeedsReview" xml:space="preserve"><value>Perlu ditinjau</value></data>
+  <data name="FilterAllItems" xml:space="preserve"><value>Semua item</value></data>
+  <data name="NeedsReviewBadge" xml:space="preserve"><value>Perlu ditinjau</value></data>
+  <data name="AutoAssignedBadge" xml:space="preserve"><value>Otomatis</value></data>
+  <data name="OrderListRerunTitle" xml:space="preserve"><value>Ubah atau cocokkan ulang daftar pesanan</value></data>
+  <data name="OrderListRerunHint" xml:space="preserve"><value>Menjalankan ulang pencocokan akan mengganti draf penugasan otomatis tanpa menduplikasi peserta atau item.</value></data>
+  <data name="OrderListRerunButton" xml:space="preserve"><value>Cocokkan ulang dengan AI</value></data>
+  <data name="OrderListReprocessSavedSplitBlocked" xml:space="preserve"><value>Pembagian sudah disimpan. Ubah peserta atau penugasan langsung pada layar Pembagian.</value></data>
+  <data name="OrderListCleared" xml:space="preserve"><value>Daftar reservasi/pesanan dihapus. Anda dapat membagi item secara manual.</value></data>
+  <data name="OrderListNeedsReceiptItems" xml:space="preserve"><value>Tambahkan atau ekstrak item struk terlebih dahulu sebelum mencocokkan daftar pesanan.</value></data>
+  <data name="OrderListAiUnavailable" xml:space="preserve"><value>Layanan pencocokan AI tidak tersedia saat ini.</value></data>
+  <data name="OrderListReprocessedSuccess" xml:space="preserve"><value>Daftar pesanan berhasil dicocokkan ulang tanpa menduplikasi peserta atau penugasan.</value></data>
+  <data name="OrderListReprocessFailed" xml:space="preserve"><value>Pencocokan daftar pesanan gagal: {0} Anda tetap dapat mengatur pembagian secara manual.</value></data>
+  <data name="MismatchReportsHeading" xml:space="preserve"><value>Laporan ketidaksesuaian dari peserta</value></data>
+  <data name="MismatchReportsHint" xml:space="preserve"><value>Laporan ini hanya pemberitahuan dan tidak mengubah nominal tagihan secara otomatis.</value></data>
+  <data name="OpenCount" xml:space="preserve"><value>terbuka</value></data>
+  <data name="Open" xml:space="preserve"><value>Terbuka</value></data>
+  <data name="Resolved" xml:space="preserve"><value>Selesai</value></data>
+  <data name="MarkResolved" xml:space="preserve"><value>Tandai selesai</value></data>
+  <data name="MismatchReportResolved" xml:space="preserve"><value>Laporan ketidaksesuaian ditandai selesai.</value></data>
+  <data name="MismatchReportInvalidMessage" xml:space="preserve"><value>Jelaskan ketidaksesuaian minimal 5 karakter (maksimal 500 karakter).</value></data>
+  <data name="MismatchReportLimitReached" xml:space="preserve"><value>Batas laporan terbuka untuk transaksi ini sudah tercapai. Hubungi pembuat tagihan secara langsung.</value></data>
+  <data name="GuestParticipantDefault" xml:space="preserve"><value>Tamu</value></data>
+  <data name="MismatchReportSubmitted" xml:space="preserve"><value>Laporan ketidaksesuaian telah dikirim ke pembuat tagihan. Tagihan tidak diubah otomatis.</value></data>
+  <data name="ReportMismatchAction" xml:space="preserve"><value>Laporkan ketidaksesuaian</value></data>
+  <data name="ReportMismatchHint" xml:space="preserve"><value>Ada item atau pembagian yang keliru? Kirim catatan ke pembuat tagihan. Laporan ini tidak mengubah tagihan secara otomatis.</value></data>
+  <data name="ReportMismatchMessageLabel" xml:space="preserve"><value>Catatan ketidaksesuaian</value></data>
+  <data name="ReportMismatchPlaceholder" xml:space="preserve"><value>Contoh: Saya hanya pesan Es Teh Tawar, bukan Nasi Goreng.</value></data>
+  <data name="SendMismatchReport" xml:space="preserve"><value>Kirim laporan</value></data>
+  <data name="YourNameOptional" xml:space="preserve"><value>Nama Anda (opsional)</value></data>
+  <data name="NotificationBillMismatchReported" xml:space="preserve"><value>Laporan ketidaksesuaian tagihan</value></data>
 </root>

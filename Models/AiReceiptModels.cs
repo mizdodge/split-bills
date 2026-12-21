@@ -50,3 +50,67 @@ public sealed class PaymentProofAiResult
     [JsonPropertyName("needsReview")] public bool NeedsReview { get; set; }
     [JsonPropertyName("warnings")] public List<string> Warnings { get; set; } = [];
 }
+
+public sealed record WorkspaceMemberCandidate(
+    string MemberId,
+    string DisplayName,
+    string UserName,
+    string? Email = null);
+
+public sealed class ReceiptWithOrderListAiResult
+{
+    [JsonPropertyName("schemaVersion")] public string SchemaVersion { get; set; } = "1.0";
+    [JsonPropertyName("receipt")] public ReceiptAiResult Receipt { get; set; } = new();
+    [JsonPropertyName("orderList")] public OrderListAssignmentAiResult OrderList { get; set; } = new();
+}
+
+public sealed class OrderListAssignmentAiResult
+{
+    [JsonPropertyName("schemaVersion")] public string SchemaVersion { get; set; } = "1.0";
+    [JsonPropertyName("isNamesOnly")] public bool IsNamesOnly { get; set; }
+    [JsonPropertyName("participants")] public List<OrderListParticipantAiResult> Participants { get; set; } = [];
+    [JsonPropertyName("assignments")] public List<OrderListLineAssignmentAiResult> Assignments { get; set; } = [];
+    [JsonPropertyName("unmatchedOrders")] public List<OrderListUnmatchedOrderAiResult> UnmatchedOrders { get; set; } = [];
+    [JsonPropertyName("ambiguousItems")] public List<OrderListAmbiguityAiResult> AmbiguousItems { get; set; } = [];
+    [JsonPropertyName("warnings")] public List<string> Warnings { get; set; } = [];
+}
+
+public sealed class OrderListParticipantAiResult
+{
+    [JsonPropertyName("participantRef")] public string ParticipantRef { get; set; } = string.Empty;
+    [JsonPropertyName("rawName")] public string RawName { get; set; } = string.Empty;
+    [JsonPropertyName("matchedMemberId")] public string? MatchedMemberId { get; set; }
+    [JsonPropertyName("candidateMemberIds")] public List<string> CandidateMemberIds { get; set; } = [];
+    [JsonPropertyName("matchConfidence")] public decimal MatchConfidence { get; set; }
+    [JsonPropertyName("isAmbiguousIdentity")] public bool IsAmbiguousIdentity { get; set; }
+    [JsonPropertyName("identityNote")] public string? IdentityNote { get; set; }
+}
+
+public sealed class OrderListLineAssignmentAiResult
+{
+    [JsonPropertyName("receiptLineNumber")] public int ReceiptLineNumber { get; set; }
+    [JsonPropertyName("quantity")] public int Quantity { get; set; }
+    [JsonPropertyName("participantRefs")] public List<string> ParticipantRefs { get; set; } = [];
+    [JsonPropertyName("isShared")] public bool IsShared { get; set; }
+    [JsonPropertyName("matchedOrderText")] public string? MatchedOrderText { get; set; }
+    [JsonPropertyName("confidence")] public decimal Confidence { get; set; }
+    [JsonPropertyName("needsReview")] public bool NeedsReview { get; set; }
+    [JsonPropertyName("reviewNote")] public string? ReviewNote { get; set; }
+}
+
+public sealed class OrderListUnmatchedOrderAiResult
+{
+    [JsonPropertyName("participantRef")] public string ParticipantRef { get; set; } = string.Empty;
+    [JsonPropertyName("orderedItemName")] public string OrderedItemName { get; set; } = string.Empty;
+    [JsonPropertyName("orderedQuantity")] public int OrderedQuantity { get; set; } = 1;
+    [JsonPropertyName("reason")] public string Reason { get; set; } = string.Empty;
+}
+
+public sealed class OrderListAmbiguityAiResult
+{
+    [JsonPropertyName("participantRef")] public string? ParticipantRef { get; set; }
+    [JsonPropertyName("orderedItemName")] public string OrderedItemName { get; set; } = string.Empty;
+    [JsonPropertyName("orderedQuantity")] public int OrderedQuantity { get; set; } = 1;
+    [JsonPropertyName("candidateReceiptLineNumbers")] public List<int> CandidateReceiptLineNumbers { get; set; } = [];
+    [JsonPropertyName("reason")] public string Reason { get; set; } = string.Empty;
+}

@@ -10,8 +10,18 @@
         </div>
         <div class="upload-selection-bar" id="upload-selection-bar" hidden><span id="upload-selection-count"></span><button class="btn btn-sm btn-soft" type="button" id="add-more-images">@L["AddPhoto"]</button></div>
         <span asp-validation-for="ReceiptImages" class="text-danger d-block mt-2"></span>
+        <div class="order-list-section">
+            <div class="order-list-head">
+                <label asp-for="OrderListText" for="order-list-input">@L["OrderListLabel"]</label>
+                <span class="optional-badge">@L["Optional"]</span>
+            </div>
+            <p class="order-list-helper">@L["OrderListHelper"]</p>
+            <textarea asp-for="OrderListText" id="order-list-input" class="form-control order-list-textarea" rows="5" maxlength="20000" placeholder='@L["OrderListPlaceholder"]'></textarea>
+            <small class="order-list-footnote">@L["OrderListFormatHint"]</small>
+            <span asp-validation-for="OrderListText" class="text-danger d-block mt-1"></span>
+        </div>
     </section>
-    <aside class="tips-card"><h3>@L["BestResults"]</h3><ul><li><span>✓</span> @L["OrderPhotos"]</li><li><span>✓</span> @L["OverlapOkay"]</li><li><span>✓</span> @L["UseGoodLight"]</li></ul></aside>
+    <aside class="tips-card"><h3>@L["BestResults"]</h3><ul><li><span>✓</span> @L["OrderPhotos"]</li><li><span>✓</span> @L["OverlapOkay"]</li><li><span>✓</span> @L["UseGoodLight"]</li><li><span>✓</span> @L["OrderListTip"]</li></ul></aside>
     <div class="form-actions full"><a class="btn btn-light" asp-action="Index">@L["Cancel"]</a><button type="submit" class="btn btn-primary" id="process-button">@L["ProcessWithAi"] <span>✦</span></button></div>
 </form>
 <div class="processing-overlay" id="processing-overlay" hidden><div class="processing-card"><div class="ai-orbit"><span>✦</span></div><h2>@L["ReadingReceipt"]</h2><p>@L["AiCombining"]</p><div class="progress-line"><i></i></div></div></div>

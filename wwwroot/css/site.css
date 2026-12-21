@@ -351,3 +351,62 @@
 @media(max-width:1050px) { .member-balance-detail-grid { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:760px) { .confirm-inputs-grid,.consolidated-upload-form,.consolidated-upload-form.has-currency { grid-template-columns:minmax(0,1fr); gap:12px; } .consolidated-upload-hint { order:4; margin-top:-4px; } .pending-confirm-actions .btn,.consolidated-upload-submit .btn { width:100%; } .pending-reject-form { flex-direction:column; align-items:stretch; } }
 @media(max-width:420px) { .pending-request-card { padding:14px; } .consolidated-allocation-row { align-items:flex-start; flex-direction:column; } .consolidated-allocation-amounts { text-align:left; } .confirm-inputs-grid { grid-template-columns:minmax(0,1fr); } }
+
+/* Reservation / Order List Auto-Assignment & Guest Mismatch Reporting */
+.order-list-section { margin-top:20px; padding-top:18px; border-top:1px solid var(--line); }
+.order-list-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:4px; }
+.order-list-head label { font-size:.9rem; font-weight:800; color:var(--ink); margin:0; }
+.optional-badge { display:inline-flex; align-items:center; padding:3px 9px; border-radius:999px; background:var(--primary-soft); color:var(--emerald); font-size:.7rem; font-weight:800; letter-spacing:.03em; }
+.order-list-helper { margin:0 0 10px; color:var(--muted); font-size:.82rem; }
+.order-list-textarea { min-height:126px; resize:vertical; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.84rem; line-height:1.45; }
+.order-list-footnote { display:block; margin-top:6px; color:var(--muted); font-size:.74rem; }
+.auto-assignment-review-strip { border-left:4px solid var(--emerald); }
+.auto-review-strip-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }
+.auto-review-strip-head p { color:var(--muted); font-size:.83rem; margin-top:4px; }
+.order-list-preview-details summary,.order-list-rerun-card summary,.guest-mismatch-card summary { font-size:.84rem; font-weight:800; color:var(--emerald); cursor:pointer; }
+.order-list-preview-pre { margin:10px 0 0; padding:12px; border-radius:10px; background:#f5f6fb; border:1px solid var(--line); font-size:.78rem; max-height:220px; overflow:auto; white-space:pre-wrap; word-break:break-word; }
+.auto-assignment-panel { border-left:4px solid var(--emerald); }
+.auto-summary-pills { display:flex; flex-wrap:wrap; gap:8px; }
+.auto-pill { display:inline-flex; align-items:center; padding:5px 11px; border-radius:999px; background:#f2f4f8; color:var(--ink); font-size:.76rem; font-weight:750; }
+.auto-pill.good { background:#dcf8ec; color:#087d50; }
+.auto-pill.warn { background:#fff3d2; color:#8a6500; }
+.auto-pill.info { background:#e4f2ff; color:#116a8d; }
+.auto-names-only-note { color:var(--muted); font-size:.83rem; }
+.auto-exceptions-box { padding:14px; border-radius:12px; background:#fffaf0; border:1px solid #f0d79a; }
+.auto-exceptions-box>strong { display:block; font-size:.85rem; margin-bottom:10px; color:#7a5600; }
+.auto-exception-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+.auto-exception-item { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 12px; border-radius:10px; background:var(--surface); border:1px solid var(--line); font-size:.82rem; }
+.auto-exception-item.is-resolved { opacity:.65; background:#f4fbf7; border-color:#bce8d3; }
+.auto-exception-copy { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; flex:1 1 260px; }
+.auto-exception-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:.76rem; font-weight:750; color:var(--success); }
+.exception-kind-pill { display:inline-flex; align-items:center; padding:3px 8px; border-radius:999px; font-size:.7rem; font-weight:800; white-space:nowrap; background:#eef0f4; color:#555e74; }
+.exception-kind-pill.kind-unmatchedorder,.exception-kind-pill.kind-overallocatedreceiptquantity { background:#ffe8ec; color:#bd3047; }
+.exception-kind-pill.kind-unassignedreceiptitem,.exception-kind-pill.kind-unassignedreceiptquantity,.exception-kind-pill.kind-ambiguousitem { background:#fff3d2; color:#8a6500; }
+.exception-kind-pill.kind-ambiguousparticipantidentity { background:#e4f2ff; color:#116a8d; }
+.assignment-filter-bar { display:inline-flex; gap:6px; padding:4px; margin-top:12px; border-radius:12px; background:#e9ecf2; flex-wrap:wrap; }
+.assignment-filter-btn { appearance:none; border:0; border-radius:9px; padding:7px 12px; background:transparent; color:var(--muted); font-size:.78rem; font-weight:750; cursor:pointer; transition:.15s; }
+.assignment-filter-btn.active { background:var(--primary); color:var(--emerald); box-shadow:0 3px 10px rgba(0,58,64,.14); }
+.item-auto-badge { display:inline-flex; align-items:center; margin-left:6px; padding:2px 7px; border-radius:999px; font-size:.66rem; font-weight:800; letter-spacing:.02em; text-transform:none; vertical-align:middle; }
+.item-auto-badge.good { background:#dcf8ec; color:#087d50; }
+.item-auto-badge.warn { background:#fff3d2; color:#8a6500; }
+.assignment-item.is-auto-assigned { border-color:rgba(8,125,80,.24); }
+.assignment-item.is-auto-unresolved { border-color:#e8b954; }
+.assignment-item.assignment-jump-highlight { box-shadow:0 0 0 3px var(--primary), 0 0 0 5px var(--emerald); transition:box-shadow .25s ease; }
+.mismatch-reports-card { grid-column:1/-1; }
+.mismatch-report-list { display:flex; flex-direction:column; gap:10px; }
+.mismatch-report-row { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:#fff; }
+.mismatch-report-row.is-open { border-left:4px solid #d99a14; background:#fffdf7; }
+.mismatch-report-row.is-resolved { opacity:.72; }
+.mismatch-report-row p { margin:4px 0; font-size:.86rem; }
+.notification-type-billmismatchreported { border-left-color:#d99a14; }
+.notification-type-billmismatchreported .notification-icon { background:#fff2ce; color:#a86c00; }
+@media(max-width:760px) { .auto-exception-item,.mismatch-report-row { flex-direction:column; align-items:stretch; } .auto-exception-actions { justify-content:flex-start; } }
+@media(prefers-color-scheme:dark) {
+  .order-list-textarea,.order-list-preview-pre { background:#111726; color:#eef2f8; border-color:rgba(255,255,255,.16); }
+  .auto-exceptions-box { background:rgba(217,154,20,.12); border-color:rgba(217,154,20,.38); }
+  .auto-exceptions-box>strong { color:#ffd97d; }
+  .auto-exception-item,.mismatch-report-row { background:#151c2e; border-color:rgba(255,255,255,.14); color:#eef2f8; }
+  .auto-exception-item.is-resolved { background:rgba(8,125,80,.18); border-color:rgba(8,125,80,.4); }
+  .assignment-filter-bar { background:#1c2438; }
+  .assignment-filter-btn { color:#c3cbd9; }
+}

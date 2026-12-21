@@ -160,4 +160,7 @@ public sealed class NotificationRowViewModel
     public string? ConsolidatedCurrency { get; set; }
     public string? ConsolidatedRejectionReason { get; set; }
     public ConsolidatedPaymentType? ConsolidatedType { get; set; }
+    public long? MismatchTransactionId { get; set; }
+    public string? MismatchReporterName { get; set; }
+    public string? MismatchMessage { get; set; }
 }

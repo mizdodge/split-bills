@@ -1,7 +1,82 @@
 @model SplitTransactionViewModel
 @using Splitbill.Models
-@{ ViewData["Title"] = L["SetSplit"]; }
+@using Splitbill.Services
+@{
+    ViewData["Title"] = L["SetSplit"];
+    var autoPlan = Model.AutoAssignment;
+    var unresolvedSet = autoPlan?.UnresolvedItemIds.ToHashSet() ?? [];
+    var orderedItems = autoPlan is not null && !autoPlan.IsNamesOnly && unresolvedSet.Count > 0
+        ? Model.Items.OrderBy(x => unresolvedSet.Contains(x.Id) ? 0 : 1).ThenBy(x => x.LineNumber).ToList()
+        : Model.Items.OrderBy(x => x.LineNumber).ToList();
+    var defaultFilterUnresolved = autoPlan is not null && !autoPlan.IsNamesOnly && unresolvedSet.Count > 0 && Model.Items.Count >= 6;
+}
 <div class="page-heading compact"><div><span class="eyebrow">@L["StepThreeOfThree"]</span><h1>@L["SetSplit"]</h1><p>@Model.MerchantName · @L["Total"] Rp @Model.GrandTotal.ToString("N0")</p></div></div>
+@if (autoPlan is not null)
+{
+    <section class="content-card auto-assignment-panel mb-3" id="auto-assignment-panel">
+        <div class="section-head mb-2">
+            <div>
+                <h2>✦ @L["AutoAssignmentReviewTitle"]</h2>
+                <p>@L["AutoAssignmentCanEditHint"]</p>
+            </div>
+            <span class="status @(autoPlan.Exceptions.Count > 0 ? "partial" : "paid")">
+                @(autoPlan.Exceptions.Count > 0 ? L["AutoAssignmentNeedsReviewCount", autoPlan.Exceptions.Count] : L["AutoAssignmentAllClear"])
+            </span>
+        </div>
+        <div class="auto-summary-pills">
+            <span class="auto-pill">@L["AutoAssignmentSummaryParticipants", autoPlan.Participants.Count, autoPlan.MatchedMemberCount, autoPlan.GuestCount]</span>
+            @if (autoPlan.IsNamesOnly)
+            {
+                <span class="auto-pill info">@L["AutoAssignmentNamesOnlyBadge"]</span>
+            }
+            else
+            {
+                <span class="auto-pill @(autoPlan.UnresolvedItemCount == 0 ? "good" : "warn")">@L["AutoAssignmentSummaryItems", autoPlan.FullyAssignedItemCount, autoPlan.TotalReceiptItems]</span>
+            }
+        </div>
+        @if (autoPlan.IsNamesOnly)
+        {
+            <p class="auto-names-only-note mb-0 mt-2">@L["AutoAssignmentNamesOnlyHint"]</p>
+        }
+        @if (autoPlan.Exceptions.Count > 0)
+        {
+            <div class="auto-exceptions-box mt-3">
+                <strong>@L["AutoAssignmentExceptionsHeading"]</strong>
+                <ul class="auto-exception-list">
+                    @foreach (var ex in autoPlan.Exceptions)
+                    {
+                        var kindKey = $"AutoException_{ex.Kind}";
+                        <li class="auto-exception-item" data-exception-kind="@ex.Kind" data-exception-participant="@ex.ParticipantKey">
+                            <div class="auto-exception-copy">
+                                <span class="exception-kind-pill kind-@ex.Kind.ToString().ToLowerInvariant()">@L[kindKey]</span>
+                                <span>@ex.Message</span>
+                            </div>
+                            <div class="auto-exception-actions">
+                                @if (ex.Kind == AutoAssignmentExceptionKind.AmbiguousParticipantIdentity && !string.IsNullOrWhiteSpace(ex.ParticipantKey) && ex.CandidateMembers.Count > 0)
+                                {
+                                    @foreach (var candidate in ex.CandidateMembers)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-soft" data-swap-participant-from="@ex.ParticipantKey" data-swap-user-id="@candidate.MemberId" data-swap-user-name="@candidate.DisplayName">@L["LinkToMember", candidate.DisplayName, candidate.UserName]</button>
+                                    }
+                                }
+                                @if (ex.ReceiptItemId.HasValue)
+                                {
+                                    <button type="button" class="btn btn-sm btn-light" data-jump-to-item="@ex.ReceiptItemId.Value">@L["JumpToItem"]</button>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+        @if (autoPlan.Warnings.Count > 0)
+        {
+            <div class="alert alert-warning app-alert mt-3 mb-0">
+                <ul class="mb-0">@foreach (var warning in autoPlan.Warnings) { <li>@warning</li> }</ul>
+            </div>
+        }
+    </section>
+}
 <form method="post" id="split-form">
     @Html.AntiForgeryToken()
     <input asp-for="TransactionId" type="hidden" /><input asp-for="AssignmentsJson" type="hidden" /><input asp-for="ParticipantsJson" type="hidden" /><input asp-for="ParticipantNames" type="hidden" />
@@ -36,12 +111,28 @@
                 <label><input asp-for="SplitMethod" type="radio" value="Equal" /><span><strong>⚖ @L["EqualSplit"]</strong><small>@L["EqualSplitHint"]</small></span></label>
                 <label><input asp-for="SplitMethod" type="radio" value="ByItem" /><span><strong>▦ @L["ByItem"]</strong><small>@L["ByItemHint"]</small></span></label>
             </div>
-            <div id="assignment-area" class="assignment-area" data-assignment-help='@L["AssignmentGroupHint"]'>
+            <div id="assignment-area" class="assignment-area" data-assignment-help='@L["AssignmentGroupHint"]' data-default-filter="@(defaultFilterUnresolved ? "unresolved" : "all")">
                 <div class="assignment-intro">@L["AddParticipantsFirst"]</div>
-                @foreach (var item in Model.Items.OrderBy(x => x.LineNumber))
+                @if (autoPlan is not null && !autoPlan.IsNamesOnly && orderedItems.Count > 1)
                 {
-                    <article class="assignment-item" data-item-id="@item.Id" data-item-quantity="@item.Quantity.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" data-item-total="@item.TotalPrice.ToString(System.Globalization.CultureInfo.InvariantCulture)">
-                        <div class="assignment-item-head"><div><span class="row-caption">@L["Row"] @item.LineNumber</span><strong>@item.Name</strong><small>@item.Quantity.ToString("0") × Rp @item.UnitPrice.ToString("N0")</small></div><strong>Rp @item.TotalPrice.ToString("N0")</strong></div>
+                    <div class="assignment-filter-bar" id="assignment-filter-bar" role="group" aria-label='@L["FilterItems"]'>
+                        <button type="button" class="assignment-filter-btn @(defaultFilterUnresolved ? "active" : string.Empty)" data-assignment-filter="unresolved">@L["FilterNeedsReview"] (<span data-unresolved-count>@unresolvedSet.Count</span>)</button>
+                        <button type="button" class="assignment-filter-btn @(!defaultFilterUnresolved ? "active" : string.Empty)" data-assignment-filter="all">@L["FilterAllItems"] (<span>@orderedItems.Count</span>)</button>
+                    </div>
+                }
+                @foreach (var item in orderedItems)
+                {
+                    var isUnresolved = autoPlan is not null && !autoPlan.IsNamesOnly && unresolvedSet.Contains(item.Id);
+                    var isAutoAssigned = autoPlan is not null && !autoPlan.IsNamesOnly && !isUnresolved;
+                    <article class="assignment-item @(isAutoAssigned ? "is-auto-assigned" : string.Empty) @(isUnresolved ? "is-auto-unresolved" : string.Empty)" id="assignment-item-@item.Id" data-item-id="@item.Id" data-item-quantity="@item.Quantity.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" data-item-total="@item.TotalPrice.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-auto-flagged="@(isUnresolved ? "true" : "false")">
+                        <div class="assignment-item-head">
+                            <div>
+                                <span class="row-caption">@L["Row"] @item.LineNumber @if (isUnresolved) { <span class="item-auto-badge warn" data-item-auto-badge>@L["NeedsReviewBadge"]</span> } else if (isAutoAssigned) { <span class="item-auto-badge good" data-item-auto-badge>✓ @L["AutoAssignedBadge"]</span> }</span>
+                                <strong>@item.Name</strong>
+                                <small>@item.Quantity.ToString("0") × Rp @item.UnitPrice.ToString("N0")</small>
+                            </div>
+                            <strong>Rp @item.TotalPrice.ToString("N0")</strong>
+                        </div>
                         <div class="assignment-progress"><div><span data-assigned-label>@L["AssignedQuantity", 0, item.Quantity.ToString("0") ]</span><span data-remaining-label>@L["RemainingQuantity", item.Quantity.ToString("0")]</span></div><div class="progress-track"><span data-progress-bar></span></div></div>
                         <div class="assignment-groups"></div>
                         <button type="button" class="btn btn-sm btn-soft add-group" data-add-group>@L["AddGroup"]</button>
@@ -53,4 +144,18 @@
     </div>
     <div class="form-actions"><a class="btn btn-light" asp-action="Review" asp-route-id="@Model.TransactionId">@L["Back"]</a><button class="btn btn-primary" type="submit">@L["CalculateAndSaveSplit"]</button></div>
 </form>
-@section Scripts { <script>window.splitBillAssignmentLocale = { owned: @Json.Serialize(L["OwnedQuantity"].Value), shared: @Json.Serialize(L["SharedEqually"].Value), group: @Json.Serialize(L["AllocationGroup"].Value), remove: @Json.Serialize(L["RemoveGroup"].Value), add: @Json.Serialize(L["AddGroup"].Value), assigned: @Json.Serialize(L["AssignedQuantity"].Value), remaining: @Json.Serialize(L["RemainingQuantity"].Value), sharedBy: @Json.Serialize(L["SharedByPeople"].Value), choose: @Json.Serialize(L["ChooseGroupParticipant"].Value), incomplete: @Json.Serialize(L["AssignmentIncomplete"].Value) };</script> }
+@if (autoPlan is not null || !string.IsNullOrWhiteSpace(Model.ReservationOrderListText))
+{
+    <details class="content-card order-list-rerun-card mt-3">
+        <summary>@L["OrderListRerunTitle"]</summary>
+        <p class="order-list-helper mt-2">@L["OrderListRerunHint"]</p>
+        <form asp-action="ReprocessOrderList" method="post" class="mt-2">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@Model.TransactionId" />
+            <input type="hidden" name="returnAction" value="Split" />
+            <textarea name="orderListText" class="form-control order-list-textarea" rows="5" maxlength="20000" placeholder='@L["OrderListPlaceholder"]'>@Model.ReservationOrderListText</textarea>
+            <div class="form-actions mt-2"><button type="submit" class="btn btn-soft">@L["OrderListRerunButton"]</button></div>
+        </form>
+    </details>
+}
+@section Scripts { <script>window.splitBillAssignmentLocale = { owned: @Json.Serialize(L["OwnedQuantity"].Value), shared: @Json.Serialize(L["SharedEqually"].Value), group: @Json.Serialize(L["AllocationGroup"].Value), remove: @Json.Serialize(L["RemoveGroup"].Value), add: @Json.Serialize(L["AddGroup"].Value), assigned: @Json.Serialize(L["AssignedQuantity"].Value), remaining: @Json.Serialize(L["RemainingQuantity"].Value), sharedBy: @Json.Serialize(L["SharedByPeople"].Value), choose: @Json.Serialize(L["ChooseGroupParticipant"].Value), incomplete: @Json.Serialize(L["AssignmentIncomplete"].Value), linkedNotice: @Json.Serialize(L["LinkedMemberNotice"].Value) };</script> }

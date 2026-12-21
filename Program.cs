@@ -149,6 +149,8 @@ builder.Services.AddHttpClient("CurrencyRateProvider", (services, client) =>
 builder.Services.AddHttpClient(nameof(LibNetWebPushTransport), client => client.Timeout = TimeSpan.FromSeconds(30));
 builder.Services.AddScoped<IAiReceiptService, AiReceiptService>();
 builder.Services.AddScoped<IAiPaymentProofService, AiReceiptService>();
+builder.Services.AddScoped<IAiReceiptOrderAssignmentService, AiReceiptService>();
+builder.Services.AddSingleton<IOrderListReconciliationService, OrderListReconciliationService>();
 builder.Services.AddScoped<IAiModelCatalogService, AiModelCatalogService>();
 builder.Services.AddScoped<ISharePointGraphService, SharePointGraphService>();
 builder.Services.AddScoped<IMicrosoftGraphIdentityService, MicrosoftGraphIdentityService>();

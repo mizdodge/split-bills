@@ -42,6 +42,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<CurrencyExchangeRate> CurrencyExchangeRates => Set<CurrencyExchangeRate>();
     public DbSet<GuestAccessLink> GuestAccessLinks => Set<GuestAccessLink>();
     public DbSet<GuestTransactionAccessLink> GuestTransactionAccessLinks => Set<GuestTransactionAccessLink>();
+    public DbSet<BillMismatchReport> BillMismatchReports => Set<BillMismatchReport>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -99,6 +100,19 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             .WithMany(x => x.GuestTransactionAccessLinks)
             .HasForeignKey(x => x.TransactionId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<BillMismatchReport>()
+            .HasOne(x => x.Transaction)
+            .WithMany(x => x.MismatchReports)
+            .HasForeignKey(x => x.TransactionId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<BillMismatchReport>()
+            .HasOne(x => x.Participant)
+            .WithMany()
+            .HasForeignKey(x => x.ParticipantId)
+            .OnDelete(DeleteBehavior.SetNull);
+        builder.Entity<BillMismatchReport>()
+            .HasIndex(x => new { x.TransactionId, x.IsResolved, x.CreatedAt });
 
         builder.Entity<SharePointNotificationOutbox>()
             .HasIndex(x => x.EventId)
@@ -286,6 +300,15 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 
         builder.Entity<UserNotification>()
             .HasIndex(x => x.ConsolidatedPaymentRequestId);
+
+        builder.Entity<UserNotification>()
+            .HasOne(x => x.BillMismatchReport)
+            .WithMany()
+            .HasForeignKey(x => x.BillMismatchReportId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.Entity<UserNotification>()
+            .HasIndex(x => x.BillMismatchReportId);
 
         builder.Entity<UserNotification>()
             .HasOne(x => x.Participant)

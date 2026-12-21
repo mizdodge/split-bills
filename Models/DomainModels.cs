@@ -13,7 +13,7 @@ public enum AiProcessingStatus { Processing, Succeeded, Failed }
 public enum ChargeOperation { Add, Subtract }
 public enum PaymentActionType { LegacyStatusChange = 0, MemberSubmitted = 1, ModeratorConfirmed = 2, ModeratorRejected = 3, ModeratorMarkedPaid = 4, ModeratorReopened = 5, ConsolidatedTransferConfirmed = 6, CashPaymentRecorded = 7 }
 public enum PaymentApprovalStatus { Pending = 0, Approved = 1, Rejected = 2 }
-public enum NotificationType { BillAssigned = 0, PaymentSubmitted = 1, PaymentApproved = 2, PaymentRejected = 3, PaymentReopened = 4, PushTest = 5, ConsolidatedPaymentSubmitted = 6, ConsolidatedPaymentConfirmed = 7, ConsolidatedPaymentRejected = 8, CashPaymentRecorded = 9 }
+public enum NotificationType { BillAssigned = 0, PaymentSubmitted = 1, PaymentApproved = 2, PaymentRejected = 3, PaymentReopened = 4, PushTest = 5, ConsolidatedPaymentSubmitted = 6, ConsolidatedPaymentConfirmed = 7, ConsolidatedPaymentRejected = 8, CashPaymentRecorded = 9, BillMismatchReported = 10 }
 public enum ConsolidatedPaymentType { TransferProof = 0, Cash = 1 }
 public enum ConsolidatedPaymentStatus { Pending = 0, Confirmed = 1, Rejected = 2 }
 public enum AiExtractionStatus { NotApplicable = 0, Succeeded = 1, LowConfidence = 2, Unreadable = 3, Failed = 4, ManualOnly = 5 }
@@ -312,6 +312,10 @@ public sealed class BillTransaction
     public string? AiRawResponseJson { get; set; }
     /// <summary>Canonical item allocation groups for reopening/editing a saved split.</summary>
     public string? AllocationPlanJson { get; set; }
+    /// <summary>Optional raw reservation/order list pasted by the organizer during upload.</summary>
+    [MaxLength(20000)] public string? ReservationOrderListText { get; set; }
+    /// <summary>Deterministic reconciled AI auto-assignment draft plan and review exceptions.</summary>
+    public string? AutoAssignmentPlanJson { get; set; }
     /// <summary>Safe scheme/host/path-base captured when the uploader saved the split.</summary>
     [MaxLength(500)] public string? NotificationBaseUrl { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
@@ -321,9 +325,26 @@ public sealed class BillTransaction
     public List<TransactionCharge> Charges { get; set; } = [];
     public List<TransactionParticipant> Participants { get; set; } = [];
     public List<GuestTransactionAccessLink> GuestTransactionAccessLinks { get; set; } = [];
+    public List<BillMismatchReport> MismatchReports { get; set; } = [];
     public FoodPickupAssignment? PickupAssignment { get; set; }
     public List<FoodPickupDrawHistory> PickupDrawHistories { get; set; } = [];
     public List<ReceiptProcessingLog> ProcessingLogs { get; set; } = [];
+}
+
+/// <summary>Participant-submitted report of a possible assignment mismatch on a shared guest bill.</summary>
+public sealed class BillMismatchReport
+{
+    public long Id { get; set; }
+    public long TransactionId { get; set; }
+    public BillTransaction? Transaction { get; set; }
+    public long? ParticipantId { get; set; }
+    public TransactionParticipant? Participant { get; set; }
+    [MaxLength(100)] public string ReporterName { get; set; } = string.Empty;
+    [MaxLength(500)] public string Message { get; set; } = string.Empty;
+    public bool IsResolved { get; set; }
+    public DateTimeOffset? ResolvedAt { get; set; }
+    [MaxLength(450)] public string? ResolvedByUserId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 /// <summary>Independent read-only whole-transaction guest link.</summary>
@@ -515,6 +536,8 @@ public sealed class UserNotification
     public PaymentApproval? PaymentApproval { get; set; }
     public long? ConsolidatedPaymentRequestId { get; set; }
     public ConsolidatedPaymentRequest? ConsolidatedPaymentRequest { get; set; }
+    public long? BillMismatchReportId { get; set; }
+    public BillMismatchReport? BillMismatchReport { get; set; }
     public NotificationType Type { get; set; }
     public bool IsRead { get; set; }
     public DateTimeOffset CreatedAt { get; set; }

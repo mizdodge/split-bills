@@ -1,3 +1,12 @@
+## 1.6.0 — 2026-12-21
+
+- Added optional **Reservation / Order List Auto-Assignment** on `/Transactions/Upload` (`OrderListText`, up to 20,000 characters) supporting numbered lists, WhatsApp messages, notes, and pasted Excel tables; leaving the field empty preserves the exact existing upload workflow.
+- Processed pasted order lists together with receipt photos through `IAiReceiptOrderAssignmentService` (`ReceiptWithOrderListAiResult` / `OrderListAssignmentAiResult` with strict JSON schemas and prompt-injection-isolated data blocks) while preserving `ReceiptAiResult` (`schemaVersion: "2.0"`) unchanged.
+- Added deterministic `IOrderListReconciliationService` to match unambiguous workspace members, create transaction-scoped guests, keep duplicate/similar names separate and flagged (`AmbiguousParticipantIdentity`), support names-only lists without inventing assignments, reconcile quantities against receipt line items as the source of truth, and re-reconcile draft assignments after Step 2 (`Review`) item/quantity edits.
+- Added editable AI draft review on `/Transactions/Split/{id}` with exception banners, one-click member linking, jump-to-item navigation, unresolved-first prioritization and filtering for large groups, and duplicate-free reprocessing (`Reprocess` / `ReprocessOrderList`). All monetary calculations remain exclusively in `ISplitBillCalculator`.
+- Added a separate, rate-limited, antiforgery-protected **Report a mismatch** form (`POST /g/report-mismatch/{token}`) on existing guest bill links that notifies the transaction uploader (`BillMismatchReported`) without automatically changing finalized bills, with organizer resolution controls on `/Transactions/Details/{id}`.
+- Added idempotent additive SQLite upgrades (`Transactions.ReservationOrderListText`, `Transactions.AutoAssignmentPlanJson`, `BillMismatchReports`, `UserNotifications.BillMismatchReportId`), complete `id-ID`/`en-US` localization parity, and 12 automated tests covering all 10 auto-assignment scenarios plus guest mismatch reporting and schema idempotency.
+
 ## 1.5.2 — 2026-11-27
 
 - Fixed Microsoft Entra sign-in when saved credentials are unavailable and switched the existing callback to a top-level GET so the browser carries the session and account-binding cookies.

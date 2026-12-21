@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Localization;
+using Splitbill.Data;
 using Splitbill.Models;
 using Splitbill.Services;
 using Splitbill.ViewModels;
@@ -10,8 +12,16 @@ namespace Splitbill.Controllers;
 
 [AllowAnonymous]
 [EnableRateLimiting("GuestAccess")]
-public sealed class GuestController(IGuestAccessService guestAccess, IGuestTransactionAccessService transactionAccess, ISplitBillCalculator calculator, IWebHostEnvironment environment) : Controller
+public sealed class GuestController(
+    IGuestAccessService guestAccess,
+    IGuestTransactionAccessService transactionAccess,
+    ISplitBillCalculator calculator,
+    IWebHostEnvironment environment,
+    ApplicationDbContext? db = null,
+    IStringLocalizer<SharedResource>? localizer = null) : Controller
 {
+    private const int MaxOpenMismatchReportsPerTransaction = 10;
+
     [HttpGet("/g/my-bill/{token}", Name = "guest-my-bill")]
     public async Task<IActionResult> MyBill(string token, CancellationToken cancellationToken)
     {
@@ -34,6 +44,89 @@ public sealed class GuestController(IGuestAccessService guestAccess, IGuestTrans
         if (context is null) return GuestNotFound();
         SetPrivateHeaders();
         return View("Transaction", BuildModel(context.Transaction, token, true, context.Participant.Id, context.Participant.Name, false));
+    }
+
+    [HttpPost("/g/report-mismatch/{token}"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> ReportMismatch(
+        string token,
+        string? message,
+        string? reporterName,
+        string? returnView,
+        CancellationToken cancellationToken)
+    {
+        if (db is null) return GuestNotFound();
+
+        BillTransaction? transaction = null;
+        TransactionParticipant? participant = null;
+        var isTransactionToken = false;
+
+        var participantContext = await guestAccess.ResolveAsync(token, false, cancellationToken);
+        if (participantContext is not null)
+        {
+            transaction = participantContext.Transaction;
+            participant = participantContext.Participant;
+        }
+        else
+        {
+            var transactionContext = await transactionAccess.ResolveAsync(token, false, cancellationToken);
+            if (transactionContext is not null)
+            {
+                transaction = transactionContext.Transaction;
+                isTransactionToken = true;
+            }
+        }
+
+        if (transaction is null) return GuestNotFound();
+
+        var redirectRoute = !isTransactionToken && string.Equals(returnView, "my-bill", StringComparison.OrdinalIgnoreCase)
+            ? $"/g/my-bill/{Uri.EscapeDataString(token)}"
+            : $"/g/transaction/{Uri.EscapeDataString(token)}";
+
+        var trimmedMessage = message?.Trim() ?? string.Empty;
+        if (trimmedMessage.Length < 5 || trimmedMessage.Length > 500)
+        {
+            TempData["GuestError"] = Text("MismatchReportInvalidMessage", "Jelaskan ketidaksesuaian minimal 5 karakter (maksimal 500 karakter).");
+            return LocalRedirect(redirectRoute);
+        }
+
+        var openCount = await db.BillMismatchReports
+            .CountAsync(x => x.TransactionId == transaction.Id && !x.IsResolved, cancellationToken);
+        if (openCount >= MaxOpenMismatchReportsPerTransaction)
+        {
+            TempData["GuestError"] = Text("MismatchReportLimitReached", "Batas laporan terbuka untuk transaksi ini sudah tercapai. Hubungi pembuat tagihan secara langsung.");
+            return LocalRedirect(redirectRoute);
+        }
+
+        var resolvedReporterName = participant is not null
+            ? participant.Name
+            : string.IsNullOrWhiteSpace(reporterName)
+                ? Text("GuestParticipantDefault", "Tamu")
+                : reporterName.Trim()[..Math.Min(100, reporterName.Trim().Length)];
+
+        var now = DateTimeOffset.UtcNow;
+        var report = new BillMismatchReport
+        {
+            TransactionId = transaction.Id,
+            ParticipantId = participant?.Id,
+            ReporterName = resolvedReporterName,
+            Message = trimmedMessage,
+            IsResolved = false,
+            CreatedAt = now
+        };
+        db.BillMismatchReports.Add(report);
+        db.UserNotifications.Add(new UserNotification
+        {
+            UserId = transaction.UploadedByUserId,
+            ParticipantId = participant?.Id,
+            BillMismatchReport = report,
+            Type = NotificationType.BillMismatchReported,
+            IsRead = false,
+            CreatedAt = now
+        });
+        await db.SaveChangesAsync(cancellationToken);
+
+        TempData["GuestSuccess"] = Text("MismatchReportSubmitted", "Laporan ketidaksesuaian telah dikirim ke pembuat tagihan. Tagihan tidak diubah otomatis.");
+        return LocalRedirect(redirectRoute);
     }
 
     [HttpGet("/g/receipt/{imageId:long}/{token}")]
@@ -75,10 +168,12 @@ public sealed class GuestController(IGuestAccessService guestAccess, IGuestTrans
             ExchangeRateEffectiveDate = tx.ExchangeRateEffectiveDate, ExchangeRateSource = tx.ExchangeRateSource, Subtotal = tx.Subtotal, Discount = tx.Discount,
             Tax = tx.Tax, ServiceCharge = tx.ServiceCharge, GrandTotal = tx.GrandTotal, Items = items, Participants = participants, ReceiptImageUrls = receiptUrls,
             PickupPerson = tx.PickupAssignment?.SelectedUser?.DisplayName ?? tx.Participants.FirstOrDefault(x => x.Id == tx.PickupAssignment?.SelectedParticipantId)?.Name,
-            GuestParticipantName = guestParticipantName
+            GuestParticipantName = guestParticipantName,
+            CanReportMismatch = db is not null && tx.Status != TransactionStatus.Draft
         };
     }
 
+    private string Text(string key, string fallback) => localizer is null ? fallback : localizer[key].Value;
     private IActionResult GuestNotFound() => NotFound();
     private void SetPrivateHeaders()
     {
